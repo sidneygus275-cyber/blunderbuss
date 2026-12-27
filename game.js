@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id), T = THREE, app = $('app'), clamp = 
 const store = Store;
 const opt = Object.assign({ sens: 1, auto: 1, side: 0, sound: 1, vib: 1, level: 1, color: 1, nick: '' }, store.get('opt', {})), saveOpt = () => store.set('opt', opt);
 const cap = s => s[0].toUpperCase()+s.slice(1), ARMY = { 1: 'Bone', '-1': 'Ink' };
+const APP = /BlunderbussApp/.test(navigator.userAgent); // inside the Android app
 $('load').hidden = true;
 
 // ---------- sound: all synthesised
@@ -270,7 +271,7 @@ const typed = (e, on) => { keys[e.code] = on; if (scr !== 'duel' || !huds[0]) re
 addEventListener('keydown', e => typed(e, true)); addEventListener('keyup', e => typed(e, false));
 function pause(on) { if (on && G && G.mode === 'net') { $('pzNote').textContent = 'The game keeps going while this is open. If you quit, you can rejoin from Play online.'; $('pause').hidden = false; for (const h of huds) for (const id of [...h.ptr.keys()]) h.up(id); drag.clear(); if (document.pointerLockElement) document.exitPointerLock(); return; } if (on && scr !== 'duel' && scr !== 'board') return; paused = on; $('pause').hidden = !on; $('pzNote').textContent = scr === 'duel' ? 'Quitting mid-duel saves the board from just before this capture.' : 'Your board is saved in this browser.'; if (on) { if (document.pointerLockElement) document.exitPointerLock(); for (const h of huds) for (const id of [...h.ptr.keys()]) h.up(id); drag.clear(); } }
 document.addEventListener('visibilitychange', () => { if (document.hidden && scr === 'duel' && G.mode !== 'net') pause(true); });
-function full() { if (!touchy || document.fullscreenElement) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); p && p.catch(() => {}); } catch {} }
+function full() { if (APP || !touchy || document.fullscreenElement) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); p && p.catch(() => {}); } catch {} }
 
 // ---------- menus
 function refresh() { $('scT').textContent = Forge.p.scrap; $('resume').hidden = !store.get('game', null); const seg = (el, v) => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === v)); seg($('segLevel'), opt.level); document.querySelectorAll('[data-opt]').forEach(s => seg(s, +opt[s.dataset.opt])); $('sens').value = opt.sens; }
@@ -355,6 +356,14 @@ function undo() { fightDone = null; $('wipe').getAnimations().forEach(a => a.can
 $('playWar').onclick = () => warMap(); $('warList').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) brief(+b.dataset.i); }; $('brGo').onclick = () => start('bot', null, null, picked); $('ovNext').onclick = () => { $('over').hidden = true; const i = G.war+1; quit(); brief(i); }; $('openForge').onclick = forge; $('fback').onclick = () => title();
 $('playNet').onclick = () => online.sheet(); $('netHost').onclick = () => online.host(); $('netJoin').onclick = () => { const o = store.get('net', null), c = $('code').value.toLowerCase().trim(); online.join(c, o && o.code === c && !o.host ? o : null); }; $('netBack').onclick = () => { const o = store.get('net', null); if (o) o.host ? online.host(o) : online.join(o.code, o); }; $('netClose').onclick = () => { Net.leave(); $('net').hidden = true; }; $('nick').addEventListener('input', () => online.keep());
 
+// The Android back button: close what's on top, then pause, then leave. Returns false when there's nothing left to close.
+function back() {
+  const open = ['set', 'how', 'brief', 'war', 'net', 'solo'].find(v => !$(v).hidden); if (open) { if (open === 'net') Net.leave(); $(open).hidden = true; return true; }
+  if (!$('promo').hidden || !$('vs').hidden) return true; if (!$('over').hidden) { quit(); return true; }
+  if (scr === 'forge') { title(); return true; } if (scr === 'title') return false; if (!$('pause').hidden) { paused = false; $('pause').hidden = true; } else pause(true); return true;
+}
+if (APP) { $('playNet').hidden = true; } // online needs the connection claude.ai provides
+
 // ---------- frame loop
 let prev = 0;
 function frame(now) {
@@ -380,5 +389,5 @@ function step(ms) {
   bbits.update(dt); gl.shadowMap.autoUpdate = true; gl.autoClear = true; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); Art.res.value.set(W*PR, H*PR); gl.render(bs, bcam); govern(ms);
 }
 addEventListener('resize', () => size()); title(); requestAnimationFrame(frame);
-window.Blunderbuss = { forge, warMap, brief, over, title, step, start, play, get G() { return G; }, get huds() { return huds; }, opt, get scr() { return scr; }, online, get pr() { return PR; } };
+window.Blunderbuss = { back, forge, warMap, brief, over, title, step, start, play, get G() { return G; }, get huds() { return huds; }, opt, get scr() { return scr; }, online, get pr() { return PR; } };
 }

@@ -56,6 +56,12 @@ Online play uses the `room` connection that claude.ai gives a page, so it only w
 
 All models, sounds and effects are made in code. There are no image, audio or model files.
 
+## Android app
+
+`android/` wraps the game in a small full-screen app that works offline. `android/build.sh` lists the tools it needs and builds a signed APK with your own key. Online play isn't in the app, because it needs the connection claude.ai provides.
+
+The app bundles Three.js (MIT) and the fonts Dela Gothic One and Zen Kaku Gothic New (SIL Open Font License). Their licenses are in `android/licenses/`.
+
 ## Tests
 
 `node test/perft.js` checks the chess rules against known move counts. `test/fake_room.js` stands in for the online connection, with lag, so two local tabs can play each other.
