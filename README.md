@@ -10,6 +10,8 @@ Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer brows
 
 - **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board
 - **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece's gun, armor and trick upgrade separately, and every step changes how it looks and fights
+- **Health that lasts**: every piece has a health bar on the board. Damage stays after a duel and heals 3% a move
+- **The attacker's edge**: the defender is caught reloading, and the attacker hits 20% harder. In simulated even duels the attacker wins about 62%
 - **Online play**: two people, two phones. Duels are even, so upgrades show but don't count
 - **Two players, one phone**: split screen, from opposite ends
 - **Quick game**: a full board against the computer

@@ -6,12 +6,12 @@ const Duel = (() => {
 
   // dmg per hit, gap between shots, range where damage starts falling, and so on. Tune balance here.
   const KIT = [null,
-    { hp: 104, spd: 7.6, gun: 'Pocket pistol', dmg: 17, gap: .17, mag: 12, rel: 1, spread: .012, near: 16, far: 34, kick: .012, abil: 'Sidestep', cd: 3.5, info: 'Small target, quick dodge', like: 9 },
-    { hp: 115, spd: 7.3, gun: 'Double barrel', dmg: 7, pel: 9, gap: .72, mag: 6, rel: 1.4, spread: .062, near: 7, far: 18, kick: .05, abil: 'L-leap', cd: 4.5, info: 'Leaps in, brutal up close', like: 5 },
-    { hp: 108, spd: 7, gun: 'Long diagonal', dmg: 58, gap: 1.05, mag: 4, rel: 1.6, spread: .003, near: 60, far: 90, kick: .06, abil: 'Vanish', cd: 9, info: 'One heavy shot, turns invisible', like: 14 },
-    { hp: 165, spd: 5.9, gun: 'Tower mortar', dmg: 72, gap: .9, mag: 4, rel: 1.5, spread: .006, rocket: 26, near: 60, far: 90, kick: .05, abil: 'Castle', cd: 9, info: 'Rockets and an instant wall', like: 10 },
-    { hp: 155, spd: 7.1, gun: 'Crown repeater', dmg: 10, gap: .08, mag: 38, rel: 1.4, spread: .024, near: 14, far: 34, kick: .007, abil: 'Nova', cd: 8, info: 'Bullet hose, blades in every direction', like: 8 },
-    { hp: 135, spd: 6.5, gun: 'Royal revolver', dmg: 29, gap: .46, mag: 6, rel: 1.3, spread: .008, near: 22, far: 45, kick: .04, abil: 'Decree', cd: 10, info: 'Hits hard, shields and heals', like: 10 }];
+    { hp: 100, spd: 7.6, gun: 'Pocket pistol', dmg: 17, gap: .17, mag: 12, rel: 1, spread: .012, near: 16, far: 34, kick: .012, abil: 'Sidestep', cd: 3.5, info: 'Small target, quick dodge', like: 9 },
+    { hp: 120, spd: 7.3, gun: 'Double barrel', dmg: 7, pel: 9, gap: .72, mag: 6, rel: 1.4, spread: .062, near: 7, far: 18, kick: .05, abil: 'L-leap', cd: 4.5, info: 'Leaps in, brutal up close', like: 5 },
+    { hp: 110, spd: 7, gun: 'Long diagonal', dmg: 58, gap: 1.05, mag: 4, rel: 1.6, spread: .003, near: 60, far: 90, kick: .06, abil: 'Vanish', cd: 9, info: 'One heavy shot, turns invisible', like: 14 },
+    { hp: 170, spd: 5.9, gun: 'Tower mortar', dmg: 72, gap: .9, mag: 4, rel: 1.5, spread: .006, rocket: 26, near: 60, far: 90, kick: .05, abil: 'Castle', cd: 9, info: 'Rockets and an instant wall', like: 10 },
+    { hp: 160, spd: 7.1, gun: 'Crown repeater', dmg: 10, gap: .08, mag: 38, rel: 1.4, spread: .024, near: 14, far: 34, kick: .007, abil: 'Nova', cd: 8, info: 'Bullet hose, blades in every direction', like: 8 },
+    { hp: 140, spd: 6.5, gun: 'Royal revolver', dmg: 29, gap: .46, mag: 6, rel: 1.3, spread: .008, near: 22, far: 45, kick: .04, abil: 'Decree', cd: 10, info: 'Hits hard, shields and heals', like: 10 }];
   const LEVEL = [{ err: .085, turn: 3.6, react: .55, duty: .55, dmg: .7 }, { err: .052, turn: 5.5, react: .34, duty: .75, dmg: .88 }, { err: .028, turn: 9, react: .2, duty: .95, dmg: 1 }];
 
   // Layouts list one half; the other half is the same thing turned half way round, so both sides are equal.
@@ -102,11 +102,13 @@ const Duel = (() => {
   const look = (yaw, pitch) => V(-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
   const sees = (a, b) => { const o = eye(a); for (const k of [.8, .35]) { const p = V(b.pos.x, b.pos.y+b.h*k, b.pos.z).sub(o), l = p.length(); if (ray(o, p.divideScalar(l), l) >= l-.05) return true; } return false; };
 
-  function fighter(p, z, attacker) {
-    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), hp = Math.round((k.hp + p.stars*10) * (attacker ? 1.12 : 1)), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
+  // Attacking pays: the defender is caught reloading, and everything the attacker lands hits harder.
+  const EDGE = { dmg: 1.2, caught: 1.4 };
+  function fighter(p, z, attacker, wait) {
+    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), max = Math.round(k.hp + p.stars*10), hp = Math.max(1, Math.round(max*(1-(p.worn || 0)/100))), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
     // The queen carries a gun in each hand; everyone else has one.
     const view = new T.Group(), flash = new T.Mesh(starG, flashM), arms = [1, -1].slice(0, p.t === 5 ? 2 : 1).map(side => { const g = Art.held(p.t, p.c, Art.mats.view, look1); g.userData.side = side; view.add(g); return g; }); view.add(flash); flash.visible = false; vm.add(view);
-    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max: hp, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: k.mag, cool: .3, rel: 0, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
+    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: attacker ? k.mag : 0, cool: .3, rel: attacker ? 0 : wait+EDGE.caught, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
       in: { mx: 0, my: 0, dy: 0, dp: 0, fire: false, jump: false, abil: false, aim: false, reload: false }, brain: { t: 0, see: 0, ex: 0, ey: 0, tx: 0, ty: 0, side: 1, sw: 0, burst: 0, path: null, last: null } };
   }
 
@@ -120,7 +122,7 @@ const Duel = (() => {
     const f0 = cfg.sq & 7, r0 = cfg.sq >> 3, bx = cfg.box || [0, 7, 0, 7]; board.scale.set((bx[1]-bx[0]+1)/8, 1, (bx[3]-bx[2]+1)/8); board.position.x = ((bx[0]+bx[1])/2-f0)*SQ; board.position.z = (r0-(bx[2]+bx[3])/2)*SQ; M.board.userData.u.uOff.value.set(f0 - .5 + 1, 7 - r0 + .5);
     D.statues = new T.Group(); scene.add(D.statues);
     for (const s of cfg.statues) { const p = Art.piece(s.t, s.c, { stars: s.stars, shadow: false, mk: s.mk }); p.scale.setScalar(17); p.position.set(((s.sq & 7)-f0)*SQ, -.2, (r0-(s.sq >> 3))*SQ); D.statues.add(p); }
-    D.f = [fighter(cfg.bone, 12, cfg.attacker === 1), fighter(cfg.inkp, -12, cfg.attacker === -1)];
+    D.f = [fighter(cfg.bone, 12, cfg.attacker === 1, D.freeze), fighter(cfg.inkp, -12, cfg.attacker === -1, D.freeze)];
     D.f[0].foe = D.f[1]; D.f[1].foe = D.f[0];
     D.net = cfg.net || null; D.out = []; D.evN = 0; D.seen = 0; D.potN = 0;
     for (const f of D.f) { f.bot = cfg.ctrl[f.c] === 'bot' ? LEVEL[cfg.level] : null; f.remote = !!D.net && f.c !== D.net.me; f.buf = []; f.off = null; }
@@ -140,7 +142,7 @@ const Duel = (() => {
     if (D.net && by && by.remote && !o.net) return; // their phone decides what their shots hit
     if (D.net && f.remote && o.tide) return;
     if (f.shield > 0 && !o.tide) { fx('block', f); return; }
-    if (by && by.bot) amt *= by.bot.dmg;
+    if (by && by.bot) amt *= by.bot.dmg; if (by && by !== f && by.attacker && !o.net) amt *= EDGE.dmg;
     amt = Math.max(1, Math.round(amt));
     if (f.remote) { by.dealt += amt; f.hurt = 1; fx('hit', by, { amt, head: o.head, at: f }); const q = o.push || [0, 0, 0]; tell('h', amt, o.head ? 1 : 0, ...q.map(v => +v.toFixed(1))); return; }
     if (by === f) amt = Math.min(amt, f.hp-1); // your own rocket stings but never decides the duel
@@ -372,5 +374,5 @@ const Duel = (() => {
     }
     gl.setScissorTest(false);
   }
-  return { KIT, MAPS, pack, hear, finish: c => { if (D && !D.over) finish(D.f.find(f => f.c === c)); }, begin, end, update, render, look, get state() { return D; }, shake: (c, a) => { if (D) D.shake[c] = Math.max(D.shake[c] || 0, a); }, yawTo: (f, p) => wrap(Math.atan2(-(p.x-f.pos.x), -(p.z-f.pos.z))-f.yaw) };
+  return { KIT, EDGE, MAPS, pack, hear, finish: c => { if (D && !D.over) finish(D.f.find(f => f.c === c)); }, begin, end, update, render, look, get state() { return D; }, shake: (c, a) => { if (D) D.shake[c] = Math.max(D.shake[c] || 0, a); }, yawTo: (f, p) => wrap(Math.atan2(-(p.x-f.pos.x), -(p.z-f.pos.z))-f.yaw) };
 })();

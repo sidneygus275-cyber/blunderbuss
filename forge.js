@@ -12,6 +12,7 @@ const Showcase = (() => {
       set(piece, s, look); show = 0; shake = flash = 1; turn = -Math.PI*2; const p = Art.PAL[pal], k = s === 1 ? 1 : Math.max(.35, len*.42), at = new T.Vector3(0, s === 1 ? Art.H[t]*.5 : 0, 0); bits.clear();
       bits.burst(at, ['#ffd23a', '#fff2b0', '#fff', p.acc], 110, 5.5*k, .075*k, 5*k, 1.1); bits.list().forEach(b => b.floor = -9);
     },
+    nudge() { show = .35; turn = -.9; },
     look: dx => { drag += dx*.009; },
     update(dt) { clock += dt; turn += (0-turn)*Math.min(1, dt*4.2); show = Math.min(1, show+dt*2.4); shake *= Math.exp(-dt*7); flash *= Math.exp(-dt*5); bits.update(dt); },
     render(gl, W, H) {

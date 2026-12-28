@@ -50,6 +50,16 @@ const flatM = (c, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: o <
 const at = sq => [(sq & 7)-3.5, 3.5-(sq >> 3)];
 const mark = (g, m, sq, y = .012) => { const o = new T.Mesh(g, m); o.position.set(at(sq)[0], y, at(sq)[1]); marks.add(o); return o; };
 const PS = .74, meshes = new Map();
+// A health bar over every piece, all in one draw call. They always face you and slide to their new length.
+const HB = (() => {
+  const g = new T.InstancedBufferGeometry(), N = 32; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5,-.5,0, .5,-.5,0, .5,.5,0, -.5,.5,0]), 3)); g.setIndex([0,1,2,0,2,3]);
+  const at3 = new T.InstancedBufferAttribute(new Float32Array(N*4), 4), army = new T.InstancedBufferAttribute(new Float32Array(N), 1); g.setAttribute('spot', at3); g.setAttribute('army', army); g.instanceCount = 0;
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { flip: { value: 1 }, size: { value: new T.Vector2(.66, .17) } },
+    vertexShader: 'attribute vec4 spot; attribute float army; uniform float flip; uniform vec2 size; varying vec2 q; varying float k,s; void main(){ q=position.xy+.5; k=spot.w; s=army; vec4 v=viewMatrix*vec4(spot.xyz,1.); v.xy+=position.xy*size*flip; gl_Position=projectionMatrix*v; }',
+    fragmentShader: 'uniform vec2 size; varying vec2 q; varying float k,s; void main(){ vec2 p=q*size, e=min(p,size-p); float r=.05; vec2 c=max(vec2(r)-e,0.); if(length(c)>r) discard; vec3 ink=vec3(.09,.07,.12), col=ink; if(min(e.x,e.y)>.034){ float x=(p.x-.034)/(size.x-.068); vec3 f=k>.6?vec3(.21,.77,.42):k>.3?vec3(1.,.76,.12):vec3(1.,.23,.19); col=x<k?f*(q.y<.42?.82:1.):(s>0.?vec3(1.,.95,.85):vec3(.42,.36,.5)); } gl_FragColor=vec4(col,1.); }' }));
+  m.frustumCulled = false; m.renderOrder = 50; const shown = new Map();
+  return { m, clear() { shown.clear(); }, update(dt, flip) { m.material.uniforms.flip.value = flip; let i = 0; for (const [sq, p] of meshes) { if (!p.visible || i >= N) continue; const want = 1-G.worn[sq]/100, key = p.userData.t*p.userData.c+':'+sq; let k = shown.has(key) ? shown.get(key) : want; k += (want-k)*Math.min(1, dt*4); shown.set(key, k); at3.setXYZW(i, p.position.x, p.position.y+(Art.H[p.userData.t]+.2)*PS, p.position.z, k); army.setX(i++, p.userData.c); } g.instanceCount = i; at3.needsUpdate = army.needsUpdate = true; } };
+})(); bs.add(HB.m);
 function drawPieces() {
   pieces.clear(); meshes.clear();
   G.st.b.forEach((p, sq) => { if (!p) return; const m = Art.piece(Math.abs(p), Math.sign(p), { stars: G.stars[sq], set: boardSet, mk: G.load[Math.sign(p)].look[Math.abs(p)] }); m.scale.setScalar(PS); m.position.set(at(sq)[0], 0, at(sq)[1]); m.userData.phase = sq; pieces.add(m); meshes.set(sq, m); });
@@ -92,7 +102,9 @@ function tray() {
   for (const [el, c] of [['lostTop', low], ['lostBot', -low]]) { const n = [0,0,0,0,0,0,0]; for (const p of G.st.b) if (p*c > 0) n[p*c]++; let h = ''; for (let t = 5; t; t--) for (let i = n[t]; i < (base ? base(c) : full)[t]; i++) h += Art.icon(t, c); $(el).innerHTML = h; }
   $('scB').textContent = Forge.p.scrap; $('scB').hidden = G.mode === 'two';
 }
-const snap = () => ({ b: Array.from(G.st.b), turn: G.st.turn, castle: G.st.castle, ep: G.st.ep, stars: G.stars, mode: G.mode, level: G.level, side: G.side, last: G.last, won: G.won, n: G.n, gid: G.gid, war: G.war, fen: G.war >= 0 && (G.st.box || G.war === 9) ? Lore.war[G.war].fen : '', era: G.era });
+const HEAL = 3, FLOOR = 85; // percent of full health back per move, and the most hurt a survivor stays
+const full1 = sq => { const p = G.st.b[sq], L = G.load[Math.sign(p)]; return Math.round(Forge.fit(Duel.KIT[Math.abs(p)], L.parts[Math.abs(p)] || undefined).hp+G.stars[sq]*10); }, life = sq => Math.max(1, Math.round(full1(sq)*(1-G.worn[sq]/100)));
+const snap = () => ({ worn: G.worn.slice(), b: Array.from(G.st.b), turn: G.st.turn, castle: G.st.castle, ep: G.st.ep, stars: G.stars, mode: G.mode, level: G.level, side: G.side, last: G.last, won: G.won, n: G.n, gid: G.gid, war: G.war, fen: G.war >= 0 && (G.st.box || G.war === 9) ? Lore.war[G.war].fen : '', era: G.era });
 const save = () => { if (G.mode === 'net') { store.set('net', G.done ? null : { code: online.code, host: Net.host, g: snap() }); Net.set({ sn: snap() }); } else store.set('game', G.done ? null : snap()); };
 // What each army carries. Online and two-player are even: you see the weapons, but upgrades and perks stay out of it.
 function loads() {
@@ -103,7 +115,7 @@ function loads() {
 }
 function start(mode, old, net, war = -1) {
   Snd.on(); full();
-  G = old ? { st: { b: old.b, turn: old.turn, castle: old.castle, ep: old.ep, box: old.war >= 0 && old.fen === Lore.war[old.war].fen ? Rules.fromFen(old.fen).box : null }, stars: old.stars, mode: old.mode, level: old.level, side: old.side, last: old.last, won: old.won, n: old.n, gid: old.gid || '', war: old.war ?? -1 } : { st: Rules.start(), stars: new Array(64).fill(0), mode, level: opt.level, side: mode === 'two' ? 1 : net ? net.side : opt.color, gid: net ? net.gid : '', last: null, won: { 1: 0, '-1': 0 }, n: 0, war };
+  G = old ? { st: { b: old.b, turn: old.turn, castle: old.castle, ep: old.ep, box: old.war >= 0 && old.fen === Lore.war[old.war].fen ? Rules.fromFen(old.fen).box : null }, stars: old.stars, worn: old.worn ? old.worn.slice() : new Array(64).fill(0), mode: old.mode, level: old.level, side: old.side, last: old.last, won: old.won, n: old.n, gid: old.gid || '', war: old.war ?? -1 } : { st: Rules.start(), stars: new Array(64).fill(0), worn: new Array(64).fill(0), mode, level: opt.level, side: mode === 'two' ? 1 : net ? net.side : opt.color, gid: net ? net.gid : '', last: null, won: { 1: 0, '-1': 0 }, n: 0, war };
   const B = G.war >= 0 && Lore.war[G.war]; if (B && !old) { G.st = Rules.fromFen(B.fen); G.side = 1; G.level = B.deep; }
   carve(G.st.box); G.load = loads(); G.era = B ? B.era : Forge.level()-1; if (mode === 'net') G.era = 0; G.count0 = G.count0 || 0; dress(B ? B.pal : Art.ERA_PALS[G.era][0]);
   if (scr === 'title') Menu.leave(); $('cut').getAnimations().forEach(a => a.cancel()); if (Duel.state) leave(); game++; for (const v of ['title', 'over', 'solo', 'net', 'war', 'brief', 'forge', 'pause', 'promo', 'vs']) $(v).hidden = true; aimer = -1; $('bui').hidden = false; scr = 'board'; sel = -1; busy = false; paused = false; size(); drawPieces(); view.yaw += Math.round(-view.yaw/6.2832)*6.2832; turn();
@@ -116,7 +128,7 @@ async function turn() {
   const k = Rules.king(G.st, c), dang = Rules.attacked(G.st.b, k, -c), aim = Rules.attacked(G.st.b, Rules.king(G.st, -c), c);
   if (human(c)) { say(two ? `${ARMY[c]} to move` : 'Your move', dang ? 'Your king can be attacked next turn. Move it, or let it fight.' : aim ? 'You can attack their king right now.' : 'Tap a piece to see where it can go.', 6*c); return; }
   if (G.mode === 'net') { say(`${online.name()}'s move`, dang ? 'Their king is under threat.' : 'Waiting for them to play.', 6*c); setTimeout(hearFriend); return; }
-  busy = true; say(`${ARMY[c]} is thinking`, dang ? 'Their king is under threat.' : '', 6*c); const [m] = await Promise.all([Rules.think(G.st, G.level, () => new Promise(r => setTimeout(r)), G.n, G.mine), wait(550)]);
+  busy = true; say(`${ARMY[c]} is thinking`, dang ? 'Their king is under threat.' : '', 6*c); const [m] = await Promise.all([Rules.think(G.st, G.level, () => new Promise(r => setTimeout(r)), G.n, G.mine, G.worn), wait(550)]);
   while (paused) await wait(100); if (id !== game || scr !== 'board') return; G.mine = [m.from, m.to]; await play(m);
 }
 function tap(x, y) {
@@ -125,7 +137,7 @@ function tap(x, y) {
   if (cand && !(near >= 0 && b[near]*c > 0 && near !== sel && b[sq]*c > 0)) { play(cand); return; }
   const s = near >= 0 && b[near]*c > 0 ? near : sq >= 0 && b[sq]*c > 0 ? sq : -1; if (s < 0 || s === sel) { sel = -1; opts = []; drawMarks(); return; }
   sel = s; opts = Rules.moves(G.st).filter(m => m.from === s); const k = Duel.KIT[Math.abs(b[s])], n = new Set(opts.filter(m => m.cap >= 0).map(m => m.to)).size; Snd.tap(k ? Math.abs(b[s]) : 0); buzz(8); drawMarks();
-  say(`${cap(name(b[s]))}: ${Forge.GUNS[Math.abs(b[s])][Art.digits(G.load[c].look[Math.abs(b[s])])[0]-1]}`, opts.length ? n ? `${k.info}. ${n} ${n > 1 ? 'duels' : 'duel'} in reach.` : k.info+'.' : 'No moves from here.', b[s]);
+  say(`${cap(name(b[s]))}: ${Forge.GUNS[Math.abs(b[s])][Art.digits(G.load[c].look[Math.abs(b[s])])[0]-1]}`, opts.length ? n ? `${life(s)} of ${full1(s)} health. ${n} ${n > 1 ? 'duels' : 'duel'} in reach.` : `${life(s)} of ${full1(s)} health. ${G.worn[s] ? 'Heals a little every move.' : k.info+'.'}` : `${life(s)} of ${full1(s)} health. No moves from here.`, b[s]);
 }
 async function play(m) {
   busy = true; const id = game, s = G.st, p = s.b[m.from], c = s.turn, d = m.cap >= 0 ? s.b[m.cap] : 0, a = meshes.get(m.from), v = meshes.get(m.cap); sel = -1; opts = []; marks.clear(); aimer = d ? m.from : -1;
@@ -141,9 +153,10 @@ async function play(m) {
   if (m.promo && won && human(c)) { m = Object.assign({}, m, { promo: await askPromo(c) }); if (G.mode === 'net') Net.set({ pr: { g: G.gid, n: G.n, t: m.promo } }); }
   else if (m.promo && won && G.mode === 'net') { say(`${online.name()} is promoting a pawn`, '', p); let q; while (!(q = Net.friend && Net.friend.p.pr) || q.n !== G.n || q.g !== G.gid) { await wait(120); if (id !== game) return; } m = Object.assign({}, m, { promo: [2,3,4,5].includes(q.t) ? q.t : 5 }); }
   if (id !== game) return;
-  const st = G.stars, star = d ? Math.min(3, st[won ? m.from : m.cap]+1) : st[m.from]; if (won) { if (m.cap >= 0) st[m.cap] = 0; if (m.rook) { st[m.rook[1]] = st[m.rook[0]]; st[m.rook[0]] = 0; } } st[m.from] = 0; st[won ? m.to : m.cap] = star;
+  const left0 = d ? 100-Math.min(FLOOR, G.left) : 0, st = G.stars, star = d ? Math.min(3, st[won ? m.from : m.cap]+1) : st[m.from]; if (won) { if (m.cap >= 0) st[m.cap] = 0; if (m.rook) { st[m.rook[1]] = st[m.rook[0]]; st[m.rook[0]] = 0; } } st[m.from] = 0; st[won ? m.to : m.cap] = star;
+  { const w = G.worn, stay = won ? m.to : m.cap, mine = w[m.from]; if (won) { if (m.cap >= 0) w[m.cap] = 0; if (m.rook) { w[m.rook[1]] = w[m.rook[0]]; w[m.rook[0]] = 0; } } w[m.from] = 0; w[stay] = d ? Math.min(FLOOR, G.left) : mine; for (let i = 0; i < 64; i++) if (w[i] && !(d && i === stay)) w[i] = Math.max(0, w[i]-HEAL); } // wounds travel with the piece and close a little every move
   aimer = -1; G.n++; G.st = Rules.apply(s, m, won); G.last = [m.from, m.to]; drawPieces(); drawMarks(); tray();
-  if (d) { const w = won ? p : d, l = won ? d : p, got = scrap(l); say(`${ARMY[Math.sign(w)]}'s ${name(w)} survives`, won ? `The ${name(l)} is gone and ${Rules.sq(m.to)} is taken.${got}` : `It keeps ${Rules.sq(m.cap)}. The attacking ${name(l)} is gone.${got}`, w); save(); await wait(1500); if (id !== game) return; }
+  if (d) { const w = won ? p : d, l = won ? d : p, got = scrap(l); say(`${ARMY[Math.sign(w)]}'s ${name(w)} survives with ${left0}% health`, won ? `The ${name(l)} is gone and ${Rules.sq(m.to)} is taken.${got}` : `It keeps ${Rules.sq(m.cap)}. The attacking ${name(l)} is gone.${got}`, w); save(); await wait(1500); if (id !== game) return; }
   if (Math.abs(d) === 6 && won || Math.abs(p) === 6 && !won) return over(won ? c : -c);
   busy = false; turn();
 }
@@ -182,25 +195,27 @@ let picked = 0;
 function brief(i) { picked = i; const B = Lore.war[i]; $('brA').textContent = B.name; $('brE').textContent = `Battle ${i+1}, ${Lore.eras[B.era]}`; boss($('brP'), i); $('brB').textContent = B.before; $('brC').innerHTML = goals(B)+`<li><b class="sc">${Math.round(B.pay*(Forge.p.stars[i] ? .4 : 1))}</b> for winning. They carry ${Lore.eras[B.mk-1].toLowerCase()} weapons.</li>`; show('brief'); }
 
 // ---------- the Forge
-let fp = 1, fs = 0, busyForge = false;
+let fp = 1, fs = 0, busyForge = false, trying = false; // trying: the next version is on show but not paid for yet
 let toMap = false; // the Forge returns to wherever it was opened from
-function forge(fromMap) { toMap = fromMap === true; if (scr === 'title') Menu.leave(); scr = 'forge'; $('title').hidden = true; $('forge').hidden = false; busyForge = false; smith(); }
+function forge(fromMap) { toMap = fromMap === true; if (scr === 'title') Menu.leave(); scr = 'forge'; $('title').hidden = true; $('forge').hidden = false; busyForge = trying = false; smith(); }
 // bars run from the untouched piece (a sliver) to the fully upgraded one (full)
 const bar = (n, first, now, next, max, unit = '') => { const pc = v => max === first ? 100 : 12+Math.min(1, (v-first)/(max-first))*88, a = pc(now), b = pc(next), f = v => (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v))+unit; return `<div class="stat">${n}<i><u style="width:${a}%"></u>${b > a+.4 ? `<u style="left:${a}%;width:${b-a}%"></u>` : ''}</i><span>${f(now) === f(next) ? f(now) : `${f(now)} <em>to ${f(next)}</em>`}</span></div>`; };
 function smith() {
   const P = Forge.p, v = Forge.parts(fp), n = v.slice(), lv = v[fs], base = Duel.KIT[fp], who = Lore.who[fp], mk = Forge.mark(fp), more = lv < 4; if (more) n[fs]++;
-  const A = Forge.fit(base, v), B = Forge.fit(base, n), Z = Forge.fit(base, [4,4,4]), O = Forge.fit(base, [0,0,0]), cost = Forge.cost(fp, fs), can = more && P.scrap >= cost; $('scF').textContent = P.scrap; Showcase.set(fp, fs, Forge.code(v));
+  const A = Forge.fit(base, v), B = Forge.fit(base, n), Z = Forge.fit(base, [4,4,4]), O = Forge.fit(base, [0,0,0]), cost = Forge.cost(fp, fs), can = more && P.scrap >= cost; $('scF').textContent = P.scrap; trying = trying && more; Showcase.set(fp, fs, Forge.code(trying ? n : v));
   $('ftabs').innerHTML = [1,2,3,4,5,6].map(t => `<button data-t="${t}" aria-pressed="${t === fp}" aria-label="${Lore.who[t].name}, ${Lore.who[t].role}" class="${Forge.can(t) ? 'up' : ''}">${Art.icon(t, 1)}</button>`).join('');
   $('fname').firstChild.textContent = who.name; $('fname').lastChild.textContent = who.role;
   $('fslots').innerHTML = Forge.SLOTS.map((s, i) => `<button data-i="${i}" aria-pressed="${i === fs}">${s}<span class="pips">${[0,1,2,3].map(q => `<s class="${v[i] > q ? 'y' : ''}"></s>`).join('')}</span></button>`).join('');
-  const pel = base.pel || 1; $('fcard').innerHTML = `<div><h2>${Forge.name(fp, fs, lv)}</h2><p>${more ? '<b>Upgrade:</b> '+(Forge.news(fp, fs, n[fs]) || `${base.abil} is ready again sooner`) : 'Fully upgraded.'}</p></div>`+(fs === 0 ? bar('Damage', O.dmg*pel, A.dmg*pel, B.dmg*pel, Z.dmg*pel)+bar('Rounds', O.mag, A.mag, B.mag, Z.mag)+bar('Reload', O.rel, A.rel, B.rel, Z.rel, 's')+bar('Shots/sec', 1/O.gap, 1/A.gap, 1/B.gap, 1/Z.gap) : fs === 1 ? bar('Health', O.hp, A.hp, B.hp, Z.hp) : bar('Recharge', O.cd, A.cd, B.cd, Z.cd, 's'));
-  $('fbuy').className = can ? 'go' : ''; $('fbuy').disabled = !can; $('fbuy').innerHTML = !more ? 'Finished' : can ? `Upgrade <b class="sc">${cost}</b>` : `Need <b class="sc">${cost-P.scrap}</b> more`;
+  const pel = base.pel || 1; $('fcard').innerHTML = `<div><h2>${trying ? '<small>Trying on</small>' : ''}${Forge.name(fp, fs, trying ? lv+1 : lv)}</h2><p>${more ? (trying ? '' : '<b>Upgrade:</b> ')+(Forge.news(fp, fs, n[fs]) || `${base.abil} is ready again sooner`) : 'Fully upgraded.'}</p></div>`+(fs === 0 ? bar('Damage', O.dmg*pel, A.dmg*pel, B.dmg*pel, Z.dmg*pel)+bar('Rounds', O.mag, A.mag, B.mag, Z.mag)+bar('Reload', O.rel, A.rel, B.rel, Z.rel, 's')+bar('Shots/sec', 1/O.gap, 1/A.gap, 1/B.gap, 1/Z.gap) : fs === 1 ? bar('Health', O.hp, A.hp, B.hp, Z.hp) : bar('Recharge', O.cd, A.cd, B.cd, Z.cd, 's'));
+  $('fno').hidden = !trying; $('fbuy').className = trying && can ? 'go ok' : more && !trying ? 'go' : ''; $('fbuy').disabled = !more || trying && !can; $('fbuy').innerHTML = !more ? 'Finished' : !trying ? `Upgrade <b class="sc">${cost}</b>` : can ? `OK <b class="sc">${cost}</b>` : `Need <b class="sc">${cost-P.scrap}</b> more`;
   $('ftale').innerHTML = who.tale.slice(0, mk).map(t => `<p>${t}</p>`).reverse().join('')+(mk < 5 ? `<p style="opacity:.65">To open the next page, bring the gun, armor and trick to level ${mk}.</p>` : '');
 }
-$('ftabs').onclick = e => { const b = e.target.closest('button'); if (!b || busyForge) return; fp = +b.dataset.t; Snd.on(); Snd.tap(); smith(); $('fpan').scrollTop = 0; };
-$('fslots').onclick = e => { const b = e.target.closest('button'); if (!b || busyForge) return; fs = +b.dataset.i; Snd.on(); Snd.tap(); smith(); };
-$('fbuy').onclick = () => { // the change happens on the gun itself, right away
-  if (busyForge) return; const r = Forge.buy(fp, fs); if (!r) return; busyForge = true; setTimeout(() => busyForge = false, 380); Snd.on(); Snd.clang(); buzz([40, 50, 90]); const v = Forge.parts(fp); smith(); Showcase.hit(fp, fs, Forge.code(v));
+$('ftabs').onclick = e => { const b = e.target.closest('button'); if (!b || busyForge) return; trying = false; fp = +b.dataset.t; Snd.on(); Snd.tap(); smith(); $('fpan').scrollTop = 0; };
+$('fslots').onclick = e => { const b = e.target.closest('button'); if (!b || busyForge) return; trying = false; fs = +b.dataset.i; Snd.on(); Snd.tap(); smith(); };
+$('fno').onclick = () => { trying = false; smith(); Showcase.nudge(); };
+$('fbuy').onclick = () => { // first tap tries it on, OK pays for it
+  if (busyForge) return; if (!trying) { trying = true; busyForge = true; setTimeout(() => busyForge = false, 300); Snd.on(); Snd.ready(); buzz(10); smith(); Showcase.nudge(); return; }
+  const r = Forge.buy(fp, fs); if (!r) return; trying = false; busyForge = true; setTimeout(() => busyForge = false, 380); Snd.on(); Snd.clang(); buzz([40, 50, 90]); const v = Forge.parts(fp); smith(); Showcase.hit(fp, fs, Forge.code(v));
   $('fpop').getAnimations().forEach(a => a.cancel()); $('fpop').textContent = Forge.name(fp, fs, v[fs]); $('fpop').animate([{ opacity: 0, transform: 'scale(2) rotate(-6deg)' }, { opacity: 1, transform: 'scale(1) rotate(-3deg)', offset: .14 }, { opacity: 1, transform: 'scale(1) rotate(-3deg)', offset: .85 }, { opacity: 0, transform: 'scale(1) rotate(-3deg)' }], 1700); if (r === 'page') $('ftale').firstChild.animate([{ background: '#ffd23a' }, { background: 'transparent' }], 2500);
 };
 
@@ -257,20 +272,21 @@ function fx(k, f, d) {
 let freshDuel = store.get('taught', 0);
 async function fight(m, p, d) {
   const id = game, net = G.mode === 'net', never = new Promise(() => {});
-  const sq = m.cap, c = Math.sign(p), two = G.mode === 'two', stars = G.stars, info = (v, s) => { const t = Math.abs(v), c = Math.sign(v), L = v ? G.load[c] : null; return { t, c, stars: stars[s], look: L ? L.look[t] : 1, mk: L ? L.mk[t] : 1, parts: L ? L.parts[t] : null }; }, pool = Art.ERA_PALS[G.era], A = info(p, m.from), B = info(d, sq), low = two ? 1 : G.side, mine = A.c === low ? A : B, foe = mine === A ? B : A, f = sq & 7, r = sq >> 3;
-  const pan = (x, cls) => { const k = Duel.KIT[x.t]; return `<div class="${cls}"><h2 class="pop">${x.c === low || two ? Lore.who[x.t].role : cap(Rules.name[x.t])}</h2><p>${k.info}</p><em>${x === A ? 'Attacking</em><em>+12% health' : 'Defending '+Rules.sq(sq)}</em><em>${Forge.GUNS[x.t][Art.digits(x.look)[0]-1]}</em>${x.stars ? ` <em>${x.stars} ${x.stars > 1 ? 'rings' : 'ring'}, +${x.stars*10}</em>` : ''}</div>`; };
+  const sq = m.cap, c = Math.sign(p), two = G.mode === 'two', stars = G.stars, info = (v, s) => { const t = Math.abs(v), c = Math.sign(v), L = v ? G.load[c] : null; if (!v) return { t: 0 }; return { t, c, stars: stars[s], worn: G.worn[s], hp: life(s), max: full1(s), look: L ? L.look[t] : 1, mk: L ? L.mk[t] : 1, parts: L ? L.parts[t] : null }; }, pool = Art.ERA_PALS[G.era], A = info(p, m.from), B = info(d, sq), low = two ? 1 : G.side, mine = A.c === low ? A : B, foe = mine === A ? B : A, f = sq & 7, r = sq >> 3;
+  const pan = (x, cls) => { const k = Duel.KIT[x.t]; return `<div class="${cls}"><h2 class="pop">${x.c === low || two ? Lore.who[x.t].role : cap(Rules.name[x.t])}</h2><p>${k.info}</p><em class="hpv"><i style="width:${x.hp/x.max*100}%;background:${tint(x.hp/x.max)}"></i><b>${x.hp} of ${x.max} health</b></em><em>${x === A ? 'Attacking</em><em class="up">Shoots first, hits 20% harder' : 'Defending '+Rules.sq(sq)+', caught reloading'}</em><em>${Forge.GUNS[x.t][Art.digits(x.look)[0]-1]}</em>${x.stars ? ` <em>${x.stars} ${x.stars > 1 ? 'rings' : 'ring'}, +${x.stars*10}</em>` : ''}</div>`; };
   Snd.cast(A, B); await wipe(true); if (id !== game) return never; const vs = $('vs'); vs.innerHTML = pan(foe, 'f'+(two && H > W ? ' turn' : ''))+pan(mine, 'm'); vs.hidden = false; $('bui').hidden = true; Faceoff.set(foe, mine); Faceoff.render(gl, W, H, 0, two && H > W); Snd.sting(); await wipe(false); if (id !== game) return never;
   const st = Duel.begin({ sq, map: (f+2*r) % 4, pal: G.war >= 0 && Math.abs(d) === 6 ? Lore.war[G.war].pal : pool[(f*3+r+1) % pool.length], box: G.st.box, bone: A.c > 0 ? A : B, inkp: A.c < 0 ? A : B, attacker: c, ctrl: { 1: two || G.side > 0 ? 'human' : 'bot', '-1': two || G.side < 0 ? 'human' : 'bot' }, level: G.war >= 0 ? Lore.war[G.war].bot : G.level, fx, freeze: 1.1, net: net ? { me: G.side, died: c => online.died(c) } : null, statues: Array.from(G.st.b).map((v, s) => ({ ...info(v, s), mk: G.load[Math.sign(v) || 1].look[Math.abs(v)] || 1, sq: s })).filter(x => x.t && x.sq !== m.from && x.sq !== m.cap) });
   huds = two ? [new Hud(st.f[0], false, true), new Hud(st.f[1], H > W, true)] : [new Hud(st.f.find(x => x.c === G.side), false, false)]; $('huds').hidden = true; layout(); drawDuel(0); Faceoff.render(gl, W, H, 0, two && H > W); // first draw behind the splash, so shaders are ready
   const t0 = clock; await new Promise(r => { const go = () => { vs.removeEventListener('pointerdown', early); r(); }, early = () => { if (clock-t0 > .5) go(); }; vs.addEventListener('pointerdown', early); setTimeout(go, 2300); }); if (id !== game) return never;
   if (net) { Net.set({ rd: G.gid+G.n, r: null, d: null }); online.bar(`Waiting for ${online.name()}`); while (!Net.friend || Net.friend.away || Net.friend.p.rd !== G.gid+G.n) { await wait(40); if (id !== game) return never; if (c !== G.side && Net.friend && !Net.friend.away && !Net.friend.p.mv) { undo(); return never; } } online.bar(''); online.heard = performance.now(); }
   await wipe(true); if (id !== game) return never; vs.hidden = true; $('bui').hidden = true; $('huds').hidden = false; scr = 'duel'; size(); if (!two) pzBtn(); st.freeze = 1.1; await wipe(false);
-  Snd.bell(); huds.forEach(h => h.text('Fight', freshDuel || !touchy ? '' : 'Left thumb moves, right thumb aims', 1000)); if (!freshDuel) { freshDuel = 1; store.set('taught', 1); }
-  const win = await new Promise(r => fightDone = r); if (win === null) return never; await wipe(true); if (id !== game) return never; leave(); scr = 'board'; $('bui').hidden = false; fit(); await wipe(false); return win;
+  Snd.bell(); huds.forEach(h => h.text(h.f.attacker ? 'Attack!' : 'Ambushed!', freshDuel || !touchy ? h.f.attacker ? 'They are still reloading' : 'Dodge while you reload' : 'Left thumb moves, right thumb aims', 1300)); if (!freshDuel) { freshDuel = 1; store.set('taught', 1); }
+  const win = await new Promise(r => fightDone = r); if (win === null) return never; { const w = st.winner, h = net && Net.host ? Net.data.r : net ? Net.friend && Net.friend.p.r : null; G.left = h && h.n === G.n && Number.isInteger(h.h) ? clamp(h.h, 0, 99) : online.hurt(w); } await wipe(true); if (id !== game) return never; leave(); scr = 'board'; $('bui').hidden = false; fit(); await wipe(false); return win;
 }
 let fightDone = null;
 function pzBtn() { const b = document.createElement('button'); b.className = 'pz'; b.setAttribute('aria-label', 'Pause'); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" stroke="#17121f" stroke-width="5" stroke-linecap="round"><path d="M7 5v14M17 5v14"/></svg>'; b.onclick = () => pause(true); huds[0].el.append(b); }
 function leave() { Duel.end(); huds.forEach(h => h.el.remove()); huds = []; Art.setPal(boardPal); Art.fogR.value.set(60, 320); if (document.pointerLockElement) document.exitPointerLock(); }
+const tint = k => k > .6 ? '#35c46a' : k > .3 ? '#ffc21f' : '#ff3b30';
 const drawDuel = dt => Duel.render(gl, huds.map(h => ({ f: h.f, x: h.x, y: H-h.y-h.h, w: h.w, h: h.h, flip: h.flip })), W, H, PR, dt);
 
 // ---------- pointer, mouse and keyboard
@@ -331,8 +347,10 @@ const online = {
     const a = G && G.gid === gid ? snap() : this.old && this.old.gid === gid ? this.old : null, b = valid(p.sn) && p.sn.gid === gid ? p.sn : null, best = b && (!a || b.n > a.n || b.n === a.n && !Net.host) ? b : a; this.old = null; Net.set({ gid, mv: null, rd: null, pr: null, r: null, d: null, again: null });
     start('net', best ? { ...best, mode: 'net', side, stars: best.stars.slice(), won: { ...best.won } } : null, { side, gid });
   },
+  hurt: w => clamp(Math.round((1-w.hp/w.max)*100), 0, 99),
   died(c) { if (Net.host) this.result(-c); },
-  result(w) { if (!Duel.state || Duel.state.over) return; Net.set({ r: { g: G.gid, n: G.n, w } }); Duel.finish(w); },
+  result(w) { if (!Duel.state || Duel.state.over) return; Net.set({ r: { g: G.gid, n: G.n, w, h: this.hurt(Duel.state.f.find(f => f.c === w)) } }); // the host settles how hurt the winner is, so both boards agree
+    Duel.finish(w); },
   again() { this.want = G.gid; Net.set({ again: G.gid }); $('ovGo').textContent = `Waiting for ${this.name()}`; $('ovGo').disabled = true; this.rematch(); },
   rematch() { const f = Net.friend; if (!Net.host || !G || !f || this.want !== G.gid || f.p.again !== G.gid) return; const gid = this.gid(), side = -G.side; this.want = ''; Net.set({ gid, side, sn: null, mv: null, rd: null, pr: null, r: null, d: null, again: null }); start('net', null, { side, gid }); },
   tick(now) { // about 30 times a second
@@ -340,7 +358,7 @@ const online = {
   },
   stale: now => now-online.heard > 1600
 };
-const valid = s => { const n = v => typeof v === 'number' && isFinite(v); return !!s && Array.isArray(s.b) && s.b.length === 64 && s.b.every(v => Number.isInteger(v) && Math.abs(v) <= 6) && s.b.filter(v => v === 6).length === 1 && s.b.filter(v => v === -6).length === 1 && Array.isArray(s.stars) && s.stars.length === 64 && s.stars.every(v => Number.isInteger(v) && v >= 0 && v <= 3) && Math.abs(s.turn) === 1 && n(s.castle) && n(s.ep) && s.ep < 64 && Number.isInteger(s.n) && s.n >= 0 && !!s.won && n(s.won[1]) && n(s.won[-1]) && typeof s.gid === 'string' && (s.last === null || Array.isArray(s.last) && s.last.length === 2 && s.last.every(v => Number.isInteger(v) && v >= 0 && v < 64)); };
+const valid = s => { const n = v => typeof v === 'number' && isFinite(v); return !!s && Array.isArray(s.b) && s.b.length === 64 && s.b.every(v => Number.isInteger(v) && Math.abs(v) <= 6) && s.b.filter(v => v === 6).length === 1 && s.b.filter(v => v === -6).length === 1 && Array.isArray(s.stars) && s.stars.length === 64 && s.stars.every(v => Number.isInteger(v) && v >= 0 && v <= 3) && Array.isArray(s.worn) && s.worn.length === 64 && s.worn.every(v => Number.isInteger(v) && v >= 0 && v <= 99) && Math.abs(s.turn) === 1 && n(s.castle) && n(s.ep) && s.ep < 64 && Number.isInteger(s.n) && s.n >= 0 && !!s.won && n(s.won[1]) && n(s.won[-1]) && typeof s.gid === 'string' && (s.last === null || Array.isArray(s.last) && s.last.length === 2 && s.last.every(v => Number.isInteger(v) && v >= 0 && v < 64)); };
 function hearFriend() {
   const f = Net.friend; if (!f || !G || G.mode !== 'net') return; const p = f.p;
   if (!Net.host && typeof p.gid === 'string' && p.gid && p.gid !== G.gid) { online.begin(); return; }
@@ -398,6 +416,7 @@ function step(ms) {
   { view.yaw += (view.want+view.off-view.yaw)*Math.min(1, dt*5); view.roll += (view.wr-view.roll)*Math.min(1, dt*5); }
   aimCam(view.yaw, view.dist, view.tilt, view.roll); { const c = Math.cos(view.roll); bcam.setViewOffset(W, H, view.ox*c, view.oy*c, W, H); }
   bsky.position.copy(bcam.position); blamp.target.position.copy(MID); blamp.position.copy(MID).addScaledVector(blamp.userData.dir, 22); blamp.target.updateMatrixWorld(); bsky.userData.u.tm.value = clock;
+  HB.update(dt, Math.cos(view.roll) < 0 ? -1 : 1);
   for (const [sq, m] of meshes) if (!anims.size) { const on = sq === sel; m.position.y += ((on ? .28+Math.sin(clock*6)*.05 : 0)-m.position.y)*Math.min(1, dt*14); m.rotation.z = on ? Math.sin(clock*7)*.05 : 0; }
   for (const [sq, m] of meshes) { const r = m.userData.rig, t = m.userData.t, want = sq === sel || sq === aimer ? 0 : -Art.REST[t]+Math.sin(clock*1.6+sq)*.035; r.rotation.x += (want-r.rotation.x)*Math.min(1, dt*12); } // picking a piece makes it take aim
   for (const m of marks.children) { if (m.userData.spin) m.scale.setScalar(1+Math.sin(clock*7)*.07); if (m.userData.pulse) m.scale.setScalar(.95+Math.sin(clock*9)*.1); }

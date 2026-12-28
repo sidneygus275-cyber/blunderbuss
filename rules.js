@@ -94,7 +94,8 @@ const Rules = (() => {
 
   const VAL = [0, 100, 320, 330, 500, 900, 4000];
   const POW = [0, 1, 1.3, 1.35, 1.45, 2.4, 1.5];
-  const odds = (a, d) => { const x = POW[Math.abs(a)] * 1.12, y = POW[Math.abs(d)]; return x / (x + y); };
+  // Chance the attacker wins, given how hurt each side is in percent. Fitted to simulated duels.
+  const odds = (a, d, wa = 0, wd = 0) => { const x = POW[Math.abs(a)] * 1.7 * (1-wa/100)**1.9, y = POW[Math.abs(d)] * (1-wd/100)**1.9; return x / (x + y); };
   const evalFor = (b, turn) => {
     let v = 0; const K = [b.indexOf(-6), b.indexOf(6)]; // the king each side is hunting
     for (let sq = 0; sq < 64; sq++) {
@@ -130,7 +131,8 @@ const Rules = (() => {
   };
   // Picks a move a little at a time so the picture never freezes while it thinks.
   // ply and past keep a game from stalling: the longer it runs the more it wants a fight, and it won't just undo its last move.
-  const think = async (s, level, pause, ply = 0, past = null) => {
+  const think = async (s, level, pause, ply = 0, past = null, worn = null) => {
+    const w = sq => worn ? worn[sq] : 0;
     const nerve = 85+Math.max(0, ply-10)*9;
     const depth = [0, 1, 2][level]+(s.box && level < 2 ? 1 : 0), noise = (s.box ? [45, 16, 4] : [90, 22, 4])[level], limit = [300, 600, 1500][level];
     const now = () => performance.now(), t0 = now();
@@ -138,9 +140,10 @@ const Rules = (() => {
     for (const m of order(s, moves(s))) {
       let v = -search(apply(s, m), depth, -1e9, 1e9);
       if (m.cap >= 0) { // a capture is a gamble: weigh both endings, plus a small taste for a fight
-        const p = odds(s.b[m.from], s.b[m.cap]);
+        const p = odds(s.b[m.from], s.b[m.cap], w(m.from), w(m.cap));
         v = nerve + p * v - (1-p) * search(apply(s, m, false), depth, -1e9, 1e9);
       }
+      else if (w(m.from) > 30 && attacked(s.b, m.from, -s.turn) && !attacked(apply(s, m).b, m.to, -s.turn)) v += w(m.from)*.7; // the hurt pull back to heal
       if (past && m.from === past[1] && m.to === past[0]) v -= 70;
       v += (Math.random() - .5) * noise;
       if (v > bv) { bv = v; best = m; }
