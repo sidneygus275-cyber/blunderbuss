@@ -10,13 +10,16 @@ Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer brows
 
 - **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board. Every battle has its own place, its own rule and a named boss
 - **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece's gun, armor and trick upgrade separately, and every step changes how it looks and fights
+- **Living pieces**: every piece has its own walk and its own finishing move, and breaks into real chunks
+- **Smash**: a quick mode with real chess rules, check and checkmate. No duels, every capture is a finishing move
+- **Be a piece**: play from one piece's eyes on the board. If it falls, you lose
 - **Health that lasts**: every piece has a health bar on the board. Damage stays after a duel and heals 3% a move
 - **The attacker's edge**: the defender is caught reloading, and the attacker hits 20% harder. In simulated even duels the attacker wins about 62%
 - **Online play**: two people, two phones. Duels are even, so upgrades show but don't count
 - **Two players, one phone**: split screen, from opposite ends
 - **Quick game**: a full board against the computer
 
-There's no checkmate. Kings can be attacked at any time, and they shoot back.
+In games with duels there's no checkmate. Kings can be attacked at any time, and they shoot back.
 
 ## Run it
 
@@ -62,6 +65,7 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 | `stage.js` | The scenery around each campaign battle |
 | `war.js` | The campaign's ten rules and ten bosses |
 | `logo.js` | The 3D title logo |
+| `alive.js` | How pieces walk, finish each other and break |
 | `sound.js` | Every sound effect, voice and tune, worked out in code |
 | `game.js` | Screens, board, controls and the main loop |
 

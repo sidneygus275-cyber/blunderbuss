@@ -119,6 +119,7 @@ const Snd = (() => {
     step() { play('step', 1, 1, 0, .1); }, jump() { play('jump'); }, pad() { play('pad'); }, reload() { play('reload'); }, ready() { play('ready'); }, abil(t, v = 1) { play('a'+t, v); yelp('go', t, .8*v); }, heal() { play('heal'); }, crown() { play('crown'); }, tide() { play('bubble'); }, pot() { play('tap', 1.4, .6); play('ready', .8, 1.3, .06); },
     clang() { play('clang', 1, 1, 0, .02); }, tap(up = 0) { const n = now(); if (n-tapT < 60) return; tapT = n; play('tap', 1, 1+up*.07); }, place(big) { play('place', 1, big ? .8 : 1); }, hop() { play('hop'); }, scrap() { play('scrap'); }, wipe() { play('wipe'); }, sting() { play('sting', 1, 1, 0, 0); }, bell() { play('bell', 1, 1, 0, 0); },
     kill(w, l) { play('no'+l, .9); play('down', .8, 1, .12); play('tada', 1, 1, .95, 0); play('ha'+w, .9, 1, 1.75); }, fall(w, l) { play('no'+l); play('down', .7, .8, .12); play('wah', 1, 1, .95, 0); play('ha'+w, .5, 1, 1.9); },
+    grind() { play('step', 1.5, .55, 0, .12); },
     laugh(t) { play('ha'+t, 1, 1, .1); }, steam() { play('a1', 1, .5); play('a3', .9, .8, .05); }, beam() { play('g35', 1); play('boom', .7, 1.2, .08); }, warn() { play('reload', .9, .7); play('bubble', .5); },
     win() { play('win', 1, 1, 0, 0); }, lose() { play('lose', 1, 1, 0, 0); },
     music(k, hurry) { // k: 'duel', 'title' or nothing. In a close fight the band speeds up.

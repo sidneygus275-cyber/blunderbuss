@@ -77,6 +77,8 @@ const Rules = (() => {
     }
     return out;
   };
+  // Real chess, for games without duels: moves that leave your own king open are not allowed.
+  const legal = s => moves(s).filter(m => { const n = apply(s, m), k = king(n, s.turn); return k >= 0 && !attacked(n.b, k, -s.turn); }), check = s => { const k = king(s, s.turn); return k >= 0 && attacked(s.b, k, -s.turn); };
   const RIGHTS = { 0: 2, 4: 3, 7: 1, 56: 8, 60: 12, 63: 4 };
   // attackerWon matters only for captures: when false the attacker dies and the defender holds its square.
   const apply = (s, m, attackerWon = true) => {
@@ -131,15 +133,16 @@ const Rules = (() => {
   };
   // Picks a move a little at a time so the picture never freezes while it thinks.
   // ply and past keep a game from stalling: the longer it runs the more it wants a fight, and it won't just undo its last move.
-  const think = async (s, level, pause, ply = 0, past = null, worn = null, hot = null) => {
+  const think = async (s, level, pause, ply = 0, past = null, worn = null, hot = null, sure = false, prey = -1) => {
     const w = sq => worn ? worn[sq] : 0;
     const nerve = 85+Math.max(0, ply-10)*9;
     const depth = [0, 1, 2][level]+(s.box && level < 2 ? 1 : 0), noise = (s.box ? [45, 16, 4] : [90, 22, 4])[level], limit = [300, 600, 1500][level];
     const now = () => performance.now(), t0 = now();
     let best = null, bv = -1e9, slice = t0;
-    for (const m of order(s, moves(s))) {
+    for (const m of order(s, sure ? legal(s) : moves(s))) {
       let v = -search(apply(s, m), depth, -1e9, 1e9);
-      if (m.cap >= 0) { // a capture is a gamble: weigh both endings, plus a small taste for a fight
+      if (m.cap >= 0 && m.cap === prey) v += [150, 700, 2200][level]; // that piece is the player
+      if (m.cap >= 0 && !sure) { // a capture is a gamble: weigh both endings, plus a small taste for a fight
         const p = odds(s.b[m.from], s.b[m.cap], w(m.from), w(m.cap));
         v = nerve + p * v - (1-p) * search(apply(s, m, false), depth, -1e9, 1e9);
       }
@@ -153,6 +156,6 @@ const Rules = (() => {
     }
     return best;
   };
-  return { start, fromFen, moves, apply, attacked, king, think, odds, name: ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], sq: i => 'abcdefgh'[i & 7] + ((i >> 3) + 1) };
+  return { start, fromFen, moves, legal, check, apply, attacked, king, think, odds, name: ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'], sq: i => 'abcdefgh'[i & 7] + ((i >> 3) + 1) };
 })();
 if (typeof module !== 'undefined') module.exports = Rules;

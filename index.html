@@ -59,6 +59,8 @@ button.go{background:var(--ink);color:var(--cream)}
 .strip{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);display:flex;align-items:center;gap:8px}
 .strip.top{top:calc(var(--st) + 10px)}.strip.bot{bottom:calc(var(--sb) + 14px);flex-direction:column;align-items:stretch}
 .lost{flex:1;display:flex;flex-wrap:wrap;min-height:30px;align-items:center}.lost svg{width:27px;height:27px;margin-right:-8px}
+#eyeRow{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 132px);display:flex;gap:9px;justify-content:center;pointer-events:none}#eyeRow[hidden]{display:none}#eyeRow button{pointer-events:auto;min-height:46px;padding:6px 16px;font-size:15px;font-weight:900;display:flex;gap:7px;align-items:center}#eyeRow svg{width:26px;height:26px}
+#hurt{position:absolute;inset:0;background:radial-gradient(circle,transparent 20%,#d9121f);opacity:0;pointer-events:none}.hint{margin:0;font-size:15px;line-height:1.4;min-height:4.2em}
 #rule{position:absolute;top:calc(var(--st) + 68px);left:50%;transform:translateX(-50%);pointer-events:auto;min-height:36px;padding:5px 15px;font-size:15px;font-weight:900;border-radius:18px;white-space:nowrap}#rule.hot{background:#ff3b30;color:#fff}
 #intro{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 34px);padding:0 22px;pointer-events:none;display:grid;gap:7px;justify-items:start}#intro[hidden]{display:none}#intro small{font-weight:900;font-size:16px;background:var(--cream);border:3px solid var(--ink);border-radius:9px;padding:2px 10px}#intro h2{margin:0;font-size:min(13cqw,64px);line-height:1.02}#intro p{margin:0;font-weight:700;font-size:18px;line-height:1.35;background:var(--cream);border:3px solid var(--ink);border-radius:14px;padding:10px 14px;max-width:420px}
 #brR{margin:0;background:var(--gold);border:3px solid var(--ink);border-radius:12px;padding:9px 12px;font-size:15.500px;line-height:1.4}#brR b{display:block;font-size:17px;font-weight:900}#brN{font-weight:700;font-size:15px}
@@ -70,6 +72,7 @@ button.go{background:var(--ink);color:var(--cream)}
 <section id="bui" hidden>
   <div class="strip top"><button id="menuBtn" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" stroke="#17121f" stroke-width="3.400" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="lost" id="lostTop"></div><b class="sc" id="scB"></b></div>
   <button id="rule" hidden></button>
+  <div id="eyeRow" hidden><button id="eyeMe"></button><button id="eyeMap"></button></div>
   <div class="strip bot"><div class="lost" id="lostBot"></div><div id="say" aria-live="polite"><i id="sayIcon"></i><div><b id="sayA"></b><span id="sayB"></span></div></div></div>
 </section>
 
@@ -122,10 +125,10 @@ input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
 #load{position:absolute;left:0;right:0;bottom:20px;text-align:center;font-weight:900}
 </style>
 <section id="vs" hidden></section>
-<div id="intro" hidden></div>
+<div id="intro" hidden></div><div id="hurt"></div>
 
 <div class="veil" id="how" hidden><div class="card" role="dialog" aria-label="How to play"><h2>How to play</h2>
-  <ul><li>Move with normal chess rules. Tap a piece, then a marked square.</li><li>Capturing starts a duel. If the attacker survives, it takes the square. If the defender survives, it stays put and the attacker is gone.</li><li>Every piece that shatters drops scrap. Spend it in the Forge. Each piece has a gun, armor and a trick to upgrade, and every upgrade changes how it looks and fights.</li><li>Online and two-player duels are always even: your weapons show, but upgrades don't count.</li><li>The attacker has the upper hand: it shoots first, because the defender is caught reloading, and its hits do 20% more damage.</li><li>Every piece has a health bar. Damage from a duel stays, then heals a little every move. Pick on the wounded, and pull your own hurt pieces back.</li><li>Every duel a piece wins gives it a gold ring: 10 more health, up to three rings.</li><li>There's no checkmate. Kings can be attacked at any time, and they shoot back. Kill the enemy king to win.</li><li>In a duel: left thumb moves, right thumb aims. Auto-fire shoots when you're lined up.</li><li>Online, both of you need this game open. If someone drops, the game waits, and an unfinished duel is replayed.</li></ul>
+  <ul><li>Move with normal chess rules. Tap a piece, then a marked square.</li><li>Capturing starts a duel. If the attacker survives, it takes the square. If the defender survives, it stays put and the attacker is gone.</li><li>Every piece that shatters drops scrap. Spend it in the Forge. Each piece has a gun, armor and a trick to upgrade, and every upgrade changes how it looks and fights.</li><li>Online and two-player duels are always even: your weapons show, but upgrades don't count.</li><li>The attacker has the upper hand: it shoots first, because the defender is caught reloading, and its hits do 20% more damage.</li><li>Every piece has a health bar. Damage from a duel stays, then heals a little every move. Pick on the wounded, and pull your own hurt pieces back.</li><li>Every duel a piece wins gives it a gold ring: 10 more health, up to three rings.</li><li><b>Smash</b> is quick mode: real chess with check and checkmate, no duels. Every capture is a finishing move. Tap to speed it up.</li><li><b>Be a piece</b> puts you on the board. You fight only your own duels, the others fight for themselves, and if you fall it's over. Drag to look around.</li><li>In games with duels there's no checkmate. Kings can be attacked at any time, and they shoot back. Kill the enemy king to win.</li><li>In a duel: left thumb moves, right thumb aims. Auto-fire shoots when you're lined up.</li><li>Online, both of you need this game open. If someone drops, the game waits, and an unfinished duel is replayed.</li></ul>
   <div id="kits"></div><button class="go" data-close>Got it</button></div></div>
 
 <div class="veil" id="set" hidden><div class="card" role="dialog" aria-label="Settings"><h2>Settings</h2>
@@ -137,10 +140,11 @@ input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
   <div class="set">Vibration<div class="seg" data-opt="vib"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
   <button class="go" data-close>Done</button></div></div>
 
+<div class="veil" id="duo" hidden><div class="card" role="dialog" aria-label="Two players"><h2>Two players</h2><p style="font-size:15px">One phone, from opposite ends.</p><div class="seg" data-opt="quick" role="group" aria-label="Captures"><button data-v="0">Duels</button><button data-v="1">Smash</button></div><p class="hint" data-hint></p><button class="go" id="duoGo">Start</button><button data-close>Back</button></div></div>
 <div class="veil" id="solo" hidden><div class="card" role="dialog" aria-label="Quick game"><h2>Quick game</h2><p style="font-size:15px">A full board against the computer. Its weapons match yours.</p>
   <div class="seg" id="segLevel" role="group" aria-label="Difficulty"><button data-v="0">Easy</button><button data-v="1">Normal</button><button data-v="2">Hard</button></div>
   <div class="seg" data-opt="color" role="group" aria-label="Your side"><button data-v="1">Bone (first)</button><button data-v="-1">Ink (second)</button></div>
-  <button class="go" id="soloGo">Start</button><button data-close>Back</button></div></div>
+  <div class="seg" data-opt="quick" role="group" aria-label="Captures"><button data-v="0">Duels</button><button data-v="1">Smash</button></div><div class="seg" data-opt="eye" role="group" aria-label="View"><button data-v="0">From above</button><button data-v="1">Be a piece</button></div><p class="hint" data-hint></p><button class="go" id="soloGo">Start</button><button data-close>Back</button></div></div>
 
 <style>
 .sc{display:inline-flex;align-items:center;gap:5px;font:400 16px/1 var(--big);white-space:nowrap}.sc::before{content:"";width:17px;height:17px;background:var(--gold);border:2.500px solid var(--ink);clip-path:none;transform:rotate(14deg);border-radius:3px 7px 3px 6px}
@@ -173,7 +177,7 @@ input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
 @container (min-aspect-ratio:1.2){#fpan{left:auto;top:0;height:auto;width:52cqw;border:0;border-left:4px solid var(--ink);border-radius:22px 0 0 22px;padding-top:calc(var(--st) + 14px)}.bar1{right:calc(52cqw + 12px)}#fpop{right:52cqw}}
 </style>
 <section id="war" class="scr" hidden><div id="wtop"><div><button id="wback">Back</button><button id="wforge">Forge <b class="sc" id="scW"></b></button></div></div><div id="wmap"></div></section>
-<div class="veil" id="brief" hidden><div class="card wide2" role="dialog" aria-label="Battle briefing"><div class="bhead"><canvas id="brP"></canvas><div><span id="brE"></span><h2 id="brA"></h2><span id="brN"></span></div></div><p class="tale" id="brB"></p><p id="brR"></p><ul class="goals" id="brC"></ul><button class="go" id="brGo">March</button><button data-close>Not yet</button></div></div>
+<div class="veil" id="brief" hidden><div class="card wide2" role="dialog" aria-label="Battle briefing"><div class="bhead"><canvas id="brP"></canvas><div><span id="brE"></span><h2 id="brA"></h2><span id="brN"></span></div></div><p class="tale" id="brB"></p><p id="brR"></p><ul class="goals" id="brC"></ul><div class="seg" data-opt="eye" role="group" aria-label="View"><button data-v="0">From above</button><button data-v="1">Be a piece</button></div><button class="go" id="brGo">March</button><button data-close>Not yet</button></div></div>
 <section id="forge" hidden><div class="bar1"><button id="fback">Back</button><b class="sc" id="scF"></b></div><div id="fpop" class="pop"></div><div id="fpan" class="scr"><div id="ftabs" role="group" aria-label="Choose a piece"></div><div id="fname"><h2></h2><span></span></div><div id="fslots" role="group" aria-label="What to upgrade"></div><div id="fcard"></div><div id="frow"><button id="fno" hidden>Cancel</button><button id="fbuy"></button></div><h3>The Record</h3><div id="ftale"></div></div></section>
 
 <style>
@@ -216,6 +220,7 @@ input[type=text]{font:700 17px "Zen Kaku Gothic New",system-ui,sans-serif;width:
 <script src="logo.js"></script>
 <script src="stage.js"></script>
 <script src="war.js"></script>
+<script src="alive.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
 </body>

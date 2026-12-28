@@ -2,7 +2,7 @@
 {
 const $ = id => document.getElementById(id), T = THREE, app = $('app'), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wait = ms => new Promise(r => setTimeout(r, ms));
 const store = Store;
-const opt = Object.assign({ sens: 1, auto: 1, side: 0, sound: 1, music: 1, vib: 1, level: 1, color: 1, nick: '' }, store.get('opt', {})), saveOpt = () => store.set('opt', opt);
+const opt = Object.assign({ sens: 1, auto: 1, side: 0, sound: 1, music: 1, quick: 0, eye: 0, vib: 1, level: 1, color: 1, nick: '' }, store.get('opt', {})), saveOpt = () => store.set('opt', opt);
 const cap = s => s[0].toUpperCase()+s.slice(1), ARMY = { 1: 'Bone', '-1': 'Ink' };
 const APP = /BlunderbussApp/.test(navigator.userAgent); // inside the Android app
 $('load').hidden = true;
@@ -66,10 +66,11 @@ const veiled = sq => !!G.tw && G.tw.veil.includes(sq), ghost = { '-1': { body: A
 const shade = () => { const m = Art.piece(1, -1, { set: ghost }); m.userData.rig.visible = false; m.userData.veil = 1; return m; };
 function drawPieces() {
   pieces.clear(); meshes.clear();
-  G.st.b.forEach((p, sq) => { if (!p) return; const m = veiled(sq) ? shade() : Art.piece(Math.abs(p), Math.sign(p), { stars: G.stars[sq], set: boardSet, mk: G.load[Math.sign(p)].look[Math.abs(p)] }); m.scale.setScalar(isBoss(sq) ? PS*1.2 : PS); m.position.set(at(sq)[0], 0, at(sq)[1]); m.userData.phase = sq; pieces.add(m); meshes.set(sq, m); });
+  G.st.b.forEach((p, sq) => { if (!p) return; const m = veiled(sq) ? shade() : Art.piece(Math.abs(p), Math.sign(p), { stars: G.stars[sq], set: boardSet, mk: G.load[Math.sign(p)].look[Math.abs(p)] }); m.scale.setScalar(isBoss(sq) ? PS*1.2 : PS); m.position.set(at(sq)[0], 0, at(sq)[1]); m.userData.phase = sq; m.userData.home = m.rotation.y; m.userData.s = m.scale.x; pieces.add(m); meshes.set(sq, m); });
 }
+const pinG = new T.ConeGeometry(.15, .3, 6).rotateX(Math.PI), pinM = [Art.toon('#ffd23a', '#d9421c'), Art.toon('#ff3b30', '#6d0a1a')], pinL = Art.outline(Art.INK, 3); pinG.setAttribute('sn', pinG.attributes.normal);
 function drawMarks() {
-  marks.clear(); if (!G) return;
+  marks.clear(); if (!G) return; if (sel >= 0 && G.eye && eye.k > .3) for (const s of new Set(opts.map(m => m.to))) { const hot = opts.some(m => m.to === s && m.cap >= 0), o = new T.Group(); o.add(new T.Mesh(pinG, pinM[+hot]), new T.Mesh(pinG, pinL)); o.position.set(at(s)[0], hot ? Art.H[abs(G.st.b[opts.find(m => m.to === s).cap])]*PS+.55 : .5, at(s)[1]); o.userData.pin = o.position.y; marks.add(o); }
   props.clear(); if (G.tw) { const w = G.tw; for (const s of w.gone) mark(plate, K.gone, s, .004); for (const s of w.hot) { mark(plate, K.hot, s, .016).userData.hot = 1; mark(ringG, K.cap, s, .02).userData.spin = 1; } for (const s of w.kegs) { const k = Stage.kegs(); k.position.set(at(s)[0]+.27, 0, at(s)[1]-.27); props.add(k); } if (w.boss >= 0) mark(bossG, K.sel, w.boss, .018).userData.spin = 1; const t = $('rule'); t.hidden = false; t.textContent = War.chip(G); t.className = w.hot.length ? 'hot' : ''; } else $('rule').hidden = true;
   if (G.last) for (const s of G.last) mark(plate, K.last, s, .006);
   if (sel >= 0) { mark(plate, K.sel, sel, .009); const seen = new Set(); for (const m of opts) if (!seen.has(m.to)) { seen.add(m.to); if (m.cap >= 0) mark(ringG, K.cap, m.to, .014).userData.spin = 1; else mark(disc, K.dot, m.to); } }
@@ -90,12 +91,15 @@ function fit() {
 }
 const rc = new T.Raycaster(), ground = new T.Plane(new T.Vector3(0, 1, 0), -.35);
 function pick(x, y) { rc.setFromCamera({ x: x/W*2-1, y: 1-y/H*2 }, bcam); let bestSq = -1, bd = 1e9; const v = new T.Vector3(); // prefer the piece whose body is under the thumb
-  for (const [sq, m] of meshes) { const t = m.userData.t; for (const k of [.15, .5, .85]) { v.set(m.position.x, Art.H[t]*PS*k, m.position.z).project(bcam); const d = Math.hypot((v.x*.5+.5)*W-x, (.5-v.y*.5)*H-y); if (d < bd) { bd = d; bestSq = sq; } } }
+  for (const [sq, m] of meshes) { const t = m.userData.t; for (const k of [.15, .5, .85]) { v.set(m.position.x, Art.H[t]*PS*k, m.position.z).project(bcam); if (v.z > 1) continue; const d = Math.hypot((v.x*.5+.5)*W-x, (.5-v.y*.5)*H-y); if (d < bd) { bd = d; bestSq = sq; } } }
   ground.constant = 0; const g = rc.ray.intersectPlane(ground, v); let sq = -1; if (g) { const f = Math.floor(g.x+4), r = Math.floor(4-g.z); if (f >= 0 && f < 8 && r >= 0 && r < 8) sq = r*8+f; } return { sq, near: bd < Math.min(W, H)/22 ? bestSq : -1 }; }
 
+const abs = Math.abs;
 // ---------- small animation helper
 const anims = new Set(), anim = (sec, fn) => new Promise(r => anims.add({ t: 0, sec, fn, r })), ease = t => t < .5 ? 2*t*t : 1-(-2*t+2)**2/2;
-const hop = (m, sq, sec = .34, high = .8) => { Snd.hop(); const a = m.position.clone(), [x, z] = at(sq); return anim(sec, t => { const e = ease(t); m.position.set(a.x+(x-a.x)*e, a.y*(1-e)+Math.sin(Math.PI*t)*high, a.z+(z-a.z)*e); }); };
+const wait0 = ms => anim(ms/1000, () => {}); // waits on the game's clock, so pausing holds it
+const alive = Alive({ scene: bs, anim, wait: wait0, bits: bbits, PS, colours: c => c > 0 ? [Art.BONE, Art.PAL[boardPal].shade] : [Art.PAL[boardPal].ink, Art.INK], floor: (x, z) => abs(x-MID.x) < cols/2+.4 && abs(z-MID.z) < rows/2+.4 ? 0 : -9 });
+const walkTo = (m, sq, o) => alive.walk(m, at(sq)[0], at(sq)[1], o);
 const wipe = async open => { const f = ['circle(0 at 50% 50%)', 'circle(75% at 50% 50%)'], w = $('wipe'); if (open) Snd.wipe(); w.style.clipPath = f[open ? 1 : 0]; await w.animate({ clipPath: open ? f : [f[1], f[0]] }, { duration: 260, easing: 'ease-in-out' }).finished.catch(() => {}); };
 
 // ---------- game flow
@@ -110,7 +114,7 @@ function tray() {
 const isBoss = sq => !!G.tw && G.tw.boss === sq, tough = sq => (isBoss(sq) ? 1.4 : 1)*(G.war === 5 && Math.abs(G.st.b[sq]) === 5 ? .5 : 1);
 const HEAL = 3, FLOOR = 85; // percent of full health back per move, and the most hurt a survivor stays
 const full1 = sq => { const p = G.st.b[sq], L = G.load[Math.sign(p)]; return Math.round((Forge.fit(Duel.KIT[Math.abs(p)], L.parts[Math.abs(p)] || undefined).hp+G.stars[sq]*10)*tough(sq)); }, life = sq => Math.max(1, Math.round(full1(sq)*(1-G.worn[sq]/100)));
-const snap = () => ({ tw: G.tw || null, worn: G.worn.slice(), b: Array.from(G.st.b), turn: G.st.turn, castle: G.st.castle, ep: G.st.ep, stars: G.stars, mode: G.mode, level: G.level, side: G.side, last: G.last, won: G.won, n: G.n, gid: G.gid, war: G.war, fen: G.war >= 0 && (G.st.box || G.war === 9) ? Lore.war[G.war].fen : '', era: G.era });
+const snap = () => ({ tw: G.tw || null, quick: G.quick, eye: G.eye, me: G.me, seen: G.seen, still: G.still, worn: G.worn.slice(), b: Array.from(G.st.b), turn: G.st.turn, castle: G.st.castle, ep: G.st.ep, stars: G.stars, mode: G.mode, level: G.level, side: G.side, last: G.last, won: G.won, n: G.n, gid: G.gid, war: G.war, fen: G.war >= 0 && (G.st.box || G.war === 9) ? Lore.war[G.war].fen : '', era: G.era });
 const save = () => { if (G.mode === 'net') { store.set('net', G.done ? null : { code: online.code, host: Net.host, g: snap() }); Net.set({ sn: snap() }); } else store.set('game', G.done ? null : snap()); };
 // What each army carries. Online and two-player are even: you see the weapons, but upgrades and perks stay out of it.
 function loads() {
@@ -124,8 +128,9 @@ function start(mode, old, net, war = -1) {
   G = old ? { st: { b: old.b, turn: old.turn, castle: old.castle, ep: old.ep, box: old.war >= 0 && old.fen === Lore.war[old.war].fen ? Rules.fromFen(old.fen).box : null }, stars: old.stars, worn: old.worn ? old.worn.slice() : new Array(64).fill(0), mode: old.mode, level: old.level, side: old.side, last: old.last, won: old.won, n: old.n, gid: old.gid || '', war: old.war ?? -1 } : { st: Rules.start(), stars: new Array(64).fill(0), worn: new Array(64).fill(0), mode, level: opt.level, side: mode === 'two' ? 1 : net ? net.side : opt.color, gid: net ? net.gid : '', last: null, won: { 1: 0, '-1': 0 }, n: 0, war };
   const B = G.war >= 0 && Lore.war[G.war]; if (B && !old) { G.st = Rules.fromFen(B.fen); G.side = 1; G.level = B.deep; }
   G.tw = !B ? null : old && War.fair(old.tw, G.war) ? old.tw : War.begin(G, B.boss); touching = false; intro = null; $('intro').hidden = true;
+  { const solo = G.mode === 'bot', from = old || { quick: opt.quick, eye: opt.eye }; G.quick = G.mode === 'net' || G.war >= 0 ? 0 : +!!from.quick; G.eye = solo ? +!!from.eye : 0; G.me = old && G.eye && Number.isInteger(old.me) && G.st.b[old.me]*G.side > 0 ? old.me : -1; G.seen = old && Array.isArray(old.seen) ? old.seen : []; G.still = old && old.still || 0; eye.k = eye.fall = 0; eye.map = false; eye.gaze = null; cine = null; alive.clear(); }
   carve(G.st.box); G.load = loads(); G.era = B ? B.era : Forge.level()-1; if (mode === 'net') G.era = 0; G.count0 = G.count0 || 0; dress(B ? B.pal : Art.ERA_PALS[G.era][0]);
-  if (scr === 'title') Menu.leave(); $('cut').getAnimations().forEach(a => a.cancel()); if (Duel.state) leave(); game++; for (const v of ['title', 'over', 'solo', 'net', 'war', 'brief', 'forge', 'pause', 'promo', 'vs']) $(v).hidden = true; aimer = -1; $('bui').hidden = false; scr = 'board'; sel = -1; busy = false; paused = false; place(); size(); drawPieces(); view.yaw += Math.round(-view.yaw/6.2832)*6.2832; if (B && !old) entrance(); else turn();
+  if (scr === 'title') Menu.leave(); $('cut').getAnimations().forEach(a => a.cancel()); if (Duel.state) leave(); game++; for (const v of ['title', 'over', 'solo', 'duo', 'net', 'war', 'brief', 'forge', 'pause', 'promo', 'vs']) $(v).hidden = true; aimer = -1; $('bui').hidden = false; scr = 'board'; sel = -1; busy = false; paused = false; place(); size(); drawPieces(); view.yaw += Math.round(-view.yaw/6.2832)*6.2832; if (B && !old) entrance(); else ready();
 }
 let game = 0, aimer = -1;
 // ---------- how a battle opens: the place, the enemy, then the board
@@ -134,7 +139,7 @@ function entrance() {
   const id = ++game, B = Lore.war[G.war], E = War.BOSS[G.war], q = G.tw.boss, el = $('intro'); busy = true; $('bui').hidden = true; drawMarks(); $('rule').hidden = true;
   intro = { t: 0, q }; el.hidden = false; const card = (a, b, c) => { el.innerHTML = `<small>${a}</small><h2 class="pop">${b}</h2>${c ? `<p>${c}</p>` : ''}`; el.animate([{ transform: 'translateX(-105%)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,1.3,.4,1)' }); };
   card(`Battle ${G.war+1}, ${Lore.eras[B.era]}`, B.name); Snd.cast({ t: B.boss, look: B.mk }); Snd.sting();
-  intro.boss = () => { card(`${cap(Rules.name[B.boss])}, 40% more health`, E.name, `"${E.say}"`); Snd.laugh(B.boss); }; intro.end = () => { intro = null; if (id !== game) return; el.hidden = true; $('bui').hidden = false; busy = false; turn(); };
+  intro.boss = () => { card(`${cap(Rules.name[B.boss])}, 40% more health`, E.name, `"${E.say}"`); Snd.laugh(B.boss); }; intro.end = () => { intro = null; if (id !== game) return; el.hidden = true; $('bui').hidden = false; busy = false; ready(); };
 }
 const A3 = new T.Vector3(), B3 = new T.Vector3(), Q3 = new T.Quaternion();
 function introCam(dt) { // 0 to 2.6s: along the scenery. To 5.4s: their champion. To 6.3s: up to your seat.
@@ -157,23 +162,67 @@ async function reach(sq) {
   await anim(.55, t => h.position.set(x+.4*(1-t), top+(1-ease(t))*6, z+.5+(1-t)*3)); Snd.heal(); buzz(40); G.worn[sq] = 0; G.tw.touch--; bbits.burst(new T.Vector3(x, .9, z), ['#ffc21a', '#fff', '#c8a8ff'], 40, 3, .1, 4, 1.2); await wait(350); await anim(.5, t => h.position.set(x, top+ease(t)*7, z+.5+t*3)); h.visible = false; if (id !== game) return; busy = false; save(); drawMarks(); say('Your move', 'It remembers you.', 6);
 }
 $('rule').onclick = () => { if (!G || !G.tw) return; Snd.on(); const r = War.RULE[G.war]; if (G.war === 9 && G.tw.touch > 0 && !busy && human(G.st.turn)) { if (!G.worn.some((w, i) => w && G.st.b[i] > 0)) { say('The Hand', 'None of your pieces are hurt yet.'); return; } touching = !touching; say(touching ? 'Reach down' : 'Your move', touching ? 'Tap one of your hurt pieces to heal it.' : 'Tap a piece to see where it can go.', 6); return; } say(r.name, r.text); };
+// ---------- being a piece: the camera sits behind its eyes
+const eye = { k: 0, map: false, yaw: 0, off: 0, pitch: 0, gaze: null, fall: 0, bob: 0 }; let choosing = false, cine = null, arm = null, armKey = '';
+function ready() { choosing = !!G.eye && G.me < 0; if (!choosing) return turn(); ++game; busy = false; drawMarks(); tray(); eyeUI(); for (const [q] of meshes) if (G.st.b[q]*G.side > 0) mark(ringG, K.sel, q, .014).userData.spin = 1; view.want = view.yaw = G.side < 0 ? Math.PI : 0; view.off = 0; say('Who are you?', 'Tap one of your pieces. You fight as that piece. If it falls, the battle is over.', 6*G.side); }
+function become(q) { choosing = false; G.me = q; Snd.crown(); buzz(30); alive.stir(...at(q), .6); turn(); }
+function eyeUI() { const on = !!G && G.eye && !choosing && G.me >= 0; $('eyeRow').hidden = !on; if (on) { $('eyeMap').textContent = eye.map ? 'Back to your eyes' : 'From above'; $('eyeMe').innerHTML = Art.icon(abs(G.st.b[G.me]), G.side)+'Move me'; } }
+$('eyeMap').onclick = () => { eye.map = !eye.map; eyeUI(); }; $('eyeMe').onclick = () => { if (!busy && human(G.st.turn)) choose(G.me); };
+const E1 = new T.Vector3(), E2 = new T.Vector3(), EQ = new T.Quaternion(), EE = new T.Euler(0, 0, 0, 'YXZ'), turnTo = (a, b) => { let d = (b-a) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return d; };
+function eyeCam(dt) { // blends from the seat above into the piece, and into close-ups of finishing moves
+  const m = G && G.eye && G.me >= 0 && meshes.get(eye.sq ?? G.me) || meshes.get(G ? G.me : -1), want = m && !choosing && !eye.map && scr === 'board' ? 1 : 0; eye.k = clamp(eye.k+(want ? dt : -dt)*1.7, 0, 1); const k = ease(eye.k); let on = 0;
+  if (m) { m.userData.mine = 1; on = k > .55; m.visible = !on && !eye.fall; }
+  if (k > 0 && m) {
+    const home = G.side > 0 ? 0 : Math.PI, h = Math.max(1.92, Art.H[m.userData.t])*PS+.1; let goal = home+eye.off, tip = -.27+eye.pitch, fov = W > H ? 58 : 80;
+    if (eye.gaze) { const g = eye.gaze.position || eye.gaze, x = g.x-m.position.x, z = g.z-m.position.z, d = Math.hypot(x, z); if (d > .25) { goal = Math.atan2(-x, -z); tip = Math.atan2((g.y || 0)+.55-h, d); fov = clamp(fov-(d-1.4)*7, W > H ? 26 : 38, fov); } }
+    eye.yaw += turnTo(eye.yaw, goal)*Math.min(1, dt*6); eye.tip = (eye.tip ?? tip)+(tip-(eye.tip ?? tip))*Math.min(1, dt*6); eye.fov = (eye.fov || fov)+(fov-(eye.fov || fov))*Math.min(1, dt*5); if (eye.k < .15) { eye.yaw = home; }
+    const f = eye.fall; E1.set(m.position.x+Math.sin(eye.yaw)*f*1.05, (m.position.y*.75+h)*(1-f)+.16*f+Math.sin(clock*1.9)*.008, m.position.z+Math.cos(eye.yaw)*f*1.05); EQ.setFromEuler(EE.set(eye.tip*(1-f)+.12*f, eye.yaw, f*1.35+(m.userData.busy ? m.rotation.z*.5 : 0)));
+    bcam.position.lerp(E1, k); bcam.quaternion.slerp(EQ, k); bcam.fov = view.fov+(eye.fov-view.fov)*k; bcam.near = k > .5 ? .05 : .5; const o = 1-k; bcam.setViewOffset(W, H, view.ox*o, view.oy*o, W, H);
+  } else if (bcam.fov !== view.fov || bcam.near !== .5) { bcam.fov = view.fov; bcam.near = .5; bcam.updateProjectionMatrix(); }
+  if (cine) { cine.k = clamp(cine.k+(cine.out ? -dt : dt)*2.6, 0, 1); const c = ease(cine.k), v = cine.v, d = cine.d, sx = -d.z, sz = d.x, side = (sx*Math.sin(view.yaw)+sz*Math.cos(view.yaw)) >= 0 ? 1 : -1, tall = H > W; // a low shot from the side
+    E2.set(cine.at.x+sx*side*3.5+d.x*1.5, 1.8, cine.at.z+sz*side*3.5+d.z*1.5); LK.set(cine.at.x-d.x*.2, .68, cine.at.z-d.z*.2); bcam.position.lerp(E2, c); LK2.set(MID.x, .1, MID.z).lerp(LK, c); bcam.up.set(0, 1, 0); bcam.lookAt(LK2); if (view.wr) bcam.rotateZ(Math.PI); bcam.fov = view.fov+((tall ? 60 : 38)-view.fov)*c; bcam.setViewOffset(W, H, view.ox*(1-c), view.oy*(1-c), W, H); if (cine.out && !cine.k) { cine = null; bcam.fov = view.fov; bcam.updateProjectionMatrix(); } }
+  // your own weapon, in your own hands
+  const key = m ? G.me+'.'+G.st.b[G.me]+'.'+G.load[G.side].look[abs(G.st.b[G.me])] : ''; if (on && !eye.fall && !cine) { if (key !== armKey) { if (arm) bcam.remove(arm); armKey = key; const t = m.userData.t; arm = new T.Group(); (t === 5 ? [1, -1] : [1]).forEach(q => { const h = Art.held(t, G.side, Art.mats.view, G.load[G.side].look[t]); const tall = H > W; h.scale.setScalar((t === 4 ? .8 : 1)*(tall ? .67 : .9)); h.position.set(q*(tall ? .26 : .5), tall ? -.56 : -.44, tall ? -1.32 : -1.05); h.rotation.set(.1, q*.13, 0); arm.add(h); }); arm.scale.setScalar(.12); bcam.add(arm); } arm.visible = true; arm.position.set(0, -.012+Math.sin(clock*1.9)*.0012+(m.userData.busy ? Math.sin(clock*15)*.003 : 0), eye.kick*.02); arm.rotation.x = eye.kick*.25; eye.kick = Math.max(0, (eye.kick || 0)-dt*5); } else if (arm) arm.visible = false;
+}
+const LK = new T.Vector3(), LK2 = new T.Vector3(); bs.add(bcam);
+// Watch one piece deal with another: from the side, or with your own eyes if you're on the board.
+async function watch(kind, a, v, look, sq) {
+  const X = v.position, d = new T.Vector3(X.x-a.position.x, 0, X.z-a.position.z).normalize(), mine = G.me >= 0 && G.eye ? meshes.get(G.me) : null, inside = mine && eye.k > .4; $('sayB').textContent = 'Tap to skip';
+  if (inside) eye.gaze = v === mine ? a : v; else cine = { k: 0, at: X.clone(), d, v }; const hit = () => { buzz([30, 30, 50]); if (a === mine) eye.kick = 1; if (cine) cine.hit = 1; };
+  if (mine === (kind === 'finish' ? v : a) && inside) { const p = alive[kind](a, v, look, hit), me = mine; await Promise.race([p, new Promise(r => { me.userData.onGone = r; })]); eye.fall = .01; $('hurt').animate([{ opacity: .9 }, { opacity: 0 }], 900); await anim(.6, k => { eye.fall = Math.min(1, k*k*1.15); }); await p; await wait0(500); return; }
+  await alive[kind](a, v, look, hit); eye.gaze = null; if (cine) cine.out = 1; hurry = 1;
+}
+let hurry = 1;
 async function turn() {
-  const id = ++game, c = G.st.turn, mv = Rules.moves(G.st); sel = -1; opts = []; save(); drawMarks(); tray();
+  const id = ++game, c = G.st.turn, mv = G.quick ? Rules.legal(G.st) : Rules.moves(G.st); eye.sq = undefined; eye.gaze = null; eye.off = 0; eye.pitch = 0; hurry = 1; eyeUI(); sel = -1; opts = []; save(); drawMarks(); tray();
   const two = G.mode === 'two', face = two && H > W && c < 0; view.want = (two ? c : G.side) < 0 ? Math.PI : 0; view.wr = face ? Math.PI : 0; view.off = 0; $('bui').classList.toggle('flip', face);
-  if (!mv.length) return over(0, 'Nobody can move');
+  if (G.quick) { const key = G.st.b.join('')+c; if (!G.still) G.seen = []; if (G.seen[G.seen.length-1] !== key) G.seen.push(key);
+    if (!mv.length) { if (!Rules.check(G.st)) return over(0, 'Stalemate: no legal moves'); const k = Rules.king(G.st, c), by = Rules.moves({ ...G.st, turn: -c }).find(m => m.cap === k); busy = true; Snd.sting(); say('Checkmate', '', -6*c); await wait(900); if (id !== game) return; if (by) { await watch('finish', meshes.get(by.from), meshes.get(k), G.load[-c].look[abs(G.st.b[by.from])]); if (id !== game) return; await wait(900); if (id !== game) return; } return over(-c, 'Checkmate'); }
+    if (G.still >= 100) return over(0, 'Fifty turns without a capture'); if (G.seen.filter(k => k === key).length > 2) return over(0, 'The same position three times'); if (G.st.b.filter(p => p).length < 3) return over(0, 'Only the kings are left');
+  } else if (!mv.length) return over(0, 'Nobody can move');
   const k = Rules.king(G.st, c), dang = Rules.attacked(G.st.b, k, -c), aim = Rules.attacked(G.st.b, Rules.king(G.st, -c), c) && !veiled(Rules.king(G.st, -c));
-  if (human(c)) { say(two ? `${ARMY[c]} to move` : 'Your move', dang ? 'Your king can be attacked next turn. Move it, or let it fight.' : aim ? 'You can attack their king right now.' : 'Tap a piece to see where it can go.', 6*c); return; }
+  if (human(c)) { say(two ? `${ARMY[c]} to move` : 'Your move', G.quick ? dang ? 'Check! Your king is under attack.' : 'Tap a piece to see where it can go.' : dang ? 'Your king can be attacked next turn. Move it, or let it fight.' : aim ? 'You can attack their king right now.' : 'Tap a piece to see where it can go.', 6*c); return; }
   if (G.mode === 'net') { say(`${online.name()}'s move`, dang ? 'Their king is under threat.' : 'Waiting for them to play.', 6*c); setTimeout(hearFriend); return; }
-  busy = true; say(`${ARMY[c]} is thinking`, dang && !veiled(k) ? 'Their king is under threat.' : '', 6*c); const [m] = await Promise.all([Rules.think(G.st, G.level, () => new Promise(r => setTimeout(r)), G.n, G.mine, G.worn, G.tw && G.tw.hot.concat(G.tw.gone)), wait(550)]);
+  busy = true; say(`${ARMY[c]} is thinking`, dang && !veiled(k) ? 'Their king is under threat.' : '', 6*c); const [m] = await Promise.all([Rules.think(G.st, G.level, () => new Promise(r => setTimeout(r)), G.n, G.mine, G.worn, G.tw && G.tw.hot.concat(G.tw.gone), !!G.quick, G.me), wait(550)]);
   while (paused) await wait(100); if (id !== game || scr !== 'board') return; G.mine = [m.from, m.to]; await play(m);
 }
 function tap(x, y) {
+  if (busy && (cine || eye.gaze)) { hurry = 5; return; }
+  if (choosing) { const { sq, near } = pick(x, y), q = near >= 0 && G.st.b[near]*G.side > 0 ? near : sq; if (q >= 0 && G.st.b[q]*G.side > 0) become(q); return; }
   if (busy || !G || !human(G.st.turn)) return; const { sq, near } = pick(x, y), b = G.st.b, c = G.st.turn;
   if (touching) { let s = -1, bd = Math.min(W, H)/6; for (const [q, m] of meshes) if (b[q] > 0 && G.worn[q]) { const v = new T.Vector3(m.position.x, Art.H[m.userData.t]*PS*.5, m.position.z).project(bcam), d = Math.hypot((v.x*.5+.5)*W-x, (.5-v.y*.5)*H-y); if (d < bd) { bd = d; s = q; } } if (s >= 0) reach(s); else { touching = false; say('Your move', 'Tap a piece to see where it can go.', 6); } return; }
+  if (eye.k > .6) { // from the ground, squares are thin: take the nearest marker or piece to the thumb
+    const far = (px, py, pz) => { const v = new T.Vector3(px, py, pz).project(bcam); return v.z > 1 ? 1e9 : Math.hypot((v.x*.5+.5)*W-x, (.5-v.y*.5)*H-y); }, best = (list, f, r) => { let o = null, d = r; for (const q of list) { const e = f(q); if (e < d) { d = e; o = q; } } return [o, d]; }, R0 = Math.min(W, H)/7;
+    const [mv, d1] = sel >= 0 ? best(opts, m => Math.min(far(at(m.to)[0], m.cap >= 0 ? .9 : .5, at(m.to)[1]), far(at(m.to)[0], .05, at(m.to)[1])), R0) : [null, 1e9], [q, d2] = best([...meshes.keys()].filter(q => b[q]*c > 0 && q !== G.me), q => Math.min(...[.35, .7, .95].map(k => far(at(q)[0], Art.H[abs(b[q])]*PS*k, at(q)[1]))), R0);
+    if (mv && d1 <= d2+6) play(mv); else if (q !== null && q !== sel) choose(q); else { sel = -1; opts = []; drawMarks(); } return;
+  }
   const cand = sel >= 0 ? opts.find(m => m.to === near && m.cap >= 0) || opts.find(m => m.to === sq) : null;
   if (cand && !(near >= 0 && b[near]*c > 0 && near !== sel && b[sq]*c > 0)) { play(cand); return; }
   const s = near >= 0 && b[near]*c > 0 ? near : sq >= 0 && b[sq]*c > 0 ? sq : -1; if (s < 0 || s === sel) { sel = -1; opts = []; drawMarks(); return; }
-  sel = s; opts = Rules.moves(G.st).filter(m => m.from === s); const k = Duel.KIT[Math.abs(b[s])], n = new Set(opts.filter(m => m.cap >= 0).map(m => m.to)).size; Snd.tap(k ? Math.abs(b[s]) : 0); buzz(8); drawMarks();
+  choose(s);
+}
+function choose(s) {
+  const b = G.st.b, c = G.st.turn; sel = s; opts = (G.quick ? Rules.legal(G.st) : Rules.moves(G.st)).filter(m => m.from === s); const k = Duel.KIT[Math.abs(b[s])], n = new Set(opts.filter(m => m.cap >= 0).map(m => m.to)).size; Snd.tap(k ? Math.abs(b[s]) : 0); buzz(8); drawMarks(); if (G.quick) { say(cap(name(b[s])), opts.length ? n ? `${n} ${n > 1 ? 'captures' : 'capture'} in reach.` : 'Tap a marked square.' : 'No legal moves from here.', b[s]); return; }
   say(`${cap(name(b[s]))}: ${Forge.GUNS[Math.abs(b[s])][Art.digits(G.load[c].look[Math.abs(b[s])])[0]-1]}`, opts.length ? n ? `${life(s)} of ${full1(s)} health. ${n} ${n > 1 ? 'duels' : 'duel'} in reach.` : `${life(s)} of ${full1(s)} health. ${G.worn[s] ? 'Heals a little every move.' : k.info+'.'}` : `${life(s)} of ${full1(s)} health. No moves from here.`, b[s]);
 }
 async function play(m) {
@@ -182,31 +231,39 @@ async function play(m) {
   let won = true; const hid = d && veiled(m.cap), seen = veiled(m.from);
   if (seen) { Snd.crown(); bbits.burst(a.position.clone().setY(.7), ['#2ff3ff', '#fff'], 24, 3, .1, 5, 1); }
   if (d) {
-    say(hid ? 'Something in the static' : `${cap(name(p))} attacks ${name(d)}`, `Fighting for ${Rules.sq(m.to)}`, p); await anim(.22, t => a.position.y = ease(t)*.55); won = await fight(m, p, d) === c; if (id !== game) return;
-    a.position.y = .55; G.won[won ? c : -c]++; await wait(250);
-    if (won) { shatter(v, d); await hop(a, m.to, .3, .5); }
-    else { const [x, z] = at(m.cap), o = a.position.clone(); await anim(.22, t => { a.position.x = o.x+(x-o.x)*.6*t; a.position.z = o.z+(z-o.z)*.6*t; }); shatter(a, p); buzz(30); }
-  } else { const r = m.rook && meshes.get(m.rook[0]); await Promise.all([hop(a, m.to), r && wait(90).then(() => hop(r, m.rook[1], .34, 1.4))]); }
-  Snd.place(Math.abs(p) === 4 || Math.abs(p) === 6); if (id !== game) return;
+    const L = G.load[c].look[abs(p)], LV = G.load[-c].look[abs(d)], mine = G.eye && (m.from === G.me || m.cap === G.me), auto = G.quick || G.eye && !mine; a.userData.busy = v.userData.busy = 1; alive.stir(...at(m.cap), .3);
+    say(hid ? 'Something in the static' : `${cap(name(p))} attacks ${name(d)}`, G.quick ? '' : `Fighting for ${Rules.sq(m.to)}`, p);
+    if (auto) { // nobody here needs a gun but them
+      if (!G.quick) { const w = q => q === m.cap ? G.worn[m.cap] : G.worn[m.from]; won = Math.random() < clamp(Rules.odds(p, d, w(m.from), w(m.cap)), .06, .94); G.left = clamp((won ? w(m.from) : w(m.cap))+12+Math.random()*48|0, 0, 99); } else G.left = 0;
+      await wait(350); if (id !== game) return; await watch(won ? 'finish' : 'answer', a, v, won ? L : LV); if (id !== game) return; G.won[won ? c : -c]++; if (won) a.position.set(at(m.to)[0], 0, at(m.to)[1]);
+    } else {
+      if (mine && eye.k > .4) { eye.gaze = m.from === G.me ? v : a; await wait(500); if (id !== game) return; }
+      await anim(.22, t => a.position.y = ease(t)*.55); won = await fight(m, p, d) === c; if (id !== game) return; eye.gaze = null;
+      a.position.y = .55; G.won[won ? c : -c]++; await wait(250); const D = new T.Vector3(at(m.cap)[0]-a.position.x, 0, at(m.cap)[1]-a.position.z).normalize();
+      if (won) { if (m.cap === G.me) eye.gaze = a; alive.smash(v, D, 2); await walkTo(a, m.to); } else { if (m.cap === G.me) eye.gaze = a; const z0 = a.position.y; await anim(.14, t => { a.position.y = z0*(1-t); }); alive.smash(a, D.negate(), 2.4); buzz(30); await wait(350); }
+    }
+  } else { const r = m.rook && meshes.get(m.rook[0]); if (G.eye && eye.k > .4 && m.from !== G.me) eye.gaze = a; await Promise.all([walkTo(a, m.to), r && wait(160).then(() => walkTo(r, m.rook[1]))]); if (seen || eye.gaze) await wait(180); eye.gaze = null; }
+  if (id !== game) return; const youFell = G.eye && G.me >= 0 && (won ? m.cap : d ? m.from : -1) === G.me; if (youFell) G.was = abs(s.b[G.me]);
+  if (G.eye && G.me >= 0) { if (m.from === G.me && won) { eye.sq = m.from; G.me = m.to; } else if (m.rook && m.rook[0] === G.me) { eye.sq = G.me; G.me = m.rook[1]; } }
   if (m.promo && won && human(c)) { m = Object.assign({}, m, { promo: await askPromo(c) }); if (G.mode === 'net') Net.set({ pr: { g: G.gid, n: G.n, t: m.promo } }); }
   else if (m.promo && won && G.mode === 'net') { say(`${online.name()} is promoting a pawn`, '', p); let q; while (!(q = Net.friend && Net.friend.p.pr) || q.n !== G.n || q.g !== G.gid) { await wait(120); if (id !== game) return; } m = Object.assign({}, m, { promo: [2,3,4,5].includes(q.t) ? q.t : 5 }); }
   if (id !== game) return;
   const left0 = d ? 100-Math.min(FLOOR, G.left) : 0, st = G.stars, star = d ? Math.min(3, st[won ? m.from : m.cap]+1) : st[m.from]; if (won) { if (m.cap >= 0) st[m.cap] = 0; if (m.rook) { st[m.rook[1]] = st[m.rook[0]]; st[m.rook[0]] = 0; } } st[m.from] = 0; st[won ? m.to : m.cap] = star;
   { const w = G.worn, stay = won ? m.to : m.cap, mine = w[m.from]; if (won) { if (m.cap >= 0) w[m.cap] = 0; if (m.rook) { w[m.rook[1]] = w[m.rook[0]]; w[m.rook[0]] = 0; } } w[m.from] = 0; w[stay] = d ? Math.min(FLOOR, G.left) : mine; for (let i = 0; i < 64; i++) if (w[i] && !(d && i === stay)) w[i] = Math.max(0, w[i]-HEAL); } // wounds travel with the piece and close a little every move
+  G.still = d || abs(p) === 1 ? 0 : G.still+1; if (G.quick) G.worn.fill(0);
   const fell = d ? won ? d : p : 0, bossDown = !!G.tw && d && G.tw.boss === (won ? m.cap : m.from); if (G.tw) War.track(G, m, won);
   aimer = -1; G.n++; G.st = Rules.apply(s, m, won); G.last = [m.from, m.to]; drawPieces(); drawMarks(); tray();
-  if (d) { const w = won ? p : d, l = won ? d : p, got = scrap(l, bossDown); if (bossDown) { Snd.win(); bbits.burst(new T.Vector3(at(m.cap)[0], 1, at(m.cap)[1]), ['#ffd23a', '#fff', Art.PAL[boardPal].acc], 90, 5, .14, 8, 1.8); } say(bossDown ? `${War.BOSS[G.war].name} is broken!` : `${ARMY[Math.sign(w)]}'s ${name(w)} survives with ${left0}% health`, won ? `The ${name(l)} is gone and ${Rules.sq(m.to)} is taken.${got}` : `It keeps ${Rules.sq(m.cap)}. The attacking ${name(l)} is gone.${got}`, w); save(); await wait(1500); if (id !== game) return; }
+  if (d) { const w = won ? p : d, l = won ? d : p, got = scrap(l, bossDown); if (bossDown) { Snd.win(); bbits.burst(new T.Vector3(at(m.cap)[0], 1, at(m.cap)[1]), ['#ffd23a', '#fff', Art.PAL[boardPal].acc], 90, 5, .14, 8, 1.8); } say(bossDown ? `${War.BOSS[G.war].name} is broken!` : `${ARMY[Math.sign(w)]}'s ${name(w)} ${G.quick ? 'takes the '+name(l) : `survives with ${left0}% health`}`, G.quick ? got.trim() : won ? `The ${name(l)} is gone and ${Rules.sq(m.to)} is taken.${got}` : `It keeps ${Rules.sq(m.cap)}. The attacking ${name(l)} is gone.${got}`, w); if (youFell) return over(-G.side, 'You fell'); save(); await wait(G.quick ? 500 : 1500); if (id !== game) return; }
   if (Math.abs(d) === 6 && won || Math.abs(p) === 6 && !won) return over(won ? c : -c);
   if (G.tw) { const was = G.st, ev = War.after(G, fell, d ? m.cap : -1); await happen(ev); if (id !== game) return; if (G.st !== was) { drawPieces(); tray(); } }
   busy = false; turn();
 }
 // Scrap: full price for theirs, a third for salvaging your own.
-function scrap(l, boss) { if (G.mode === 'two') return ''; const mine = Math.sign(l) === G.side, n = Forge.earn(Forge.DROP[Math.abs(l)]*(G.war >= 0 ? 1+G.era*.45 : 1+G.era*.25)*(mine ? .33 : 1)+(boss ? 40+20*G.war : 0)); $('scB').textContent = Forge.p.scrap; if (n) setTimeout(Snd.scrap, 420); $('scB').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320); return ` +${n} scrap.`; }
-function shatter(m, p) { if (!m) return; m.visible = false; bbits.burst(m.position.clone().setY(.6), p > 0 ? [Art.BONE, '#ffc9a0'] : [Art.INK, '#6a4fd0'], 34, 3.4, .13, 9, 1.1); bbits.burst(m.position.clone().setY(.6), ['#ffd23a', '#fff2b0'], 14, 2.6, .1, 7, 1.6); Snd.smash(); }
+function scrap(l, boss) { if (G.mode === 'two') return ''; const mine = Math.sign(l) === G.side, n = Forge.earn(Forge.DROP[Math.abs(l)]*(G.war >= 0 ? 1+G.era*.45 : 1+G.era*.25)*(mine ? .33 : 1)*(G.quick ? .5 : 1)+(boss ? 40+20*G.war : 0)); $('scB').textContent = Forge.p.scrap; if (n) setTimeout(Snd.scrap, 420); $('scB').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320); return ` +${n} scrap.`; }
 const askPromo = c => new Promise(r => { $('promoRow').innerHTML = [5,4,3,2].map(t => `<button data-t="${t}" aria-label="${Rules.name[t]}">${Art.icon(t, c)}</button>`).join(''); $('promo').hidden = false; $('promo').firstElementChild.style.transform = view.wr ? 'rotate(180deg)' : ''; $('promoRow').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('promo').hidden = true; r(+b.dataset.t); }; });
 function over(w, why) {
-  G.done = true; save(); busy = true; $('ovGo').textContent = 'Play again'; $('ovGo').disabled = false; const two = G.mode === 'two', me = w === G.side; $('ovA').textContent = !w ? 'Draw' : two ? `${ARMY[w]} wins` : me ? 'You win' : 'You lost'; $('ovB').textContent = !w ? why+'.' : `${ARMY[-w]}'s king fell in a duel after ${Math.ceil(G.n/2)} ${G.n > 2 ? 'turns' : 'turn'}.`;
-  $('ovC').textContent = two ? `Duels won: Bone ${G.won[1]}, Ink ${G.won[-1]}` : `Duels won: ${G.won[G.side]}. Duels lost: ${G.won[-G.side]}.`; after(w, me); $('over').hidden = false; (w && (two || me) ? Snd.win : Snd.lose)(); refresh();
+  G.done = true; save(); busy = true; $('ovGo').textContent = 'Play again'; $('ovGo').disabled = false; const two = G.mode === 'two', me = w === G.side; $('eyeRow').hidden = true; $('ovA').textContent = !w ? 'Draw' : why === 'You fell' ? why : two ? `${ARMY[w]} wins` : me ? 'You win' : 'You lost'; $('ovB').textContent = !w ? why+'.' : why === 'You fell' ? `The ${name(G.was || 1)} you were is gone. It all goes dark after ${Math.ceil(G.n/2)} ${G.n > 2 ? 'turns' : 'turn'}.` : why ? `${why} after ${Math.ceil(G.n/2)} ${G.n > 2 ? 'turns' : 'turn'}.` : `${ARMY[-w]}'s king fell in a duel after ${Math.ceil(G.n/2)} ${G.n > 2 ? 'turns' : 'turn'}.`;
+  $('ovC').textContent = G.quick ? (two ? `Captures: Bone ${G.won[1]}, Ink ${G.won[-1]}` : `You took ${G.won[G.side]}. You lost ${G.won[-G.side]}.`) : two ? `Duels won: Bone ${G.won[1]}, Ink ${G.won[-1]}` : `Duels won: ${G.won[G.side]}. Duels lost: ${G.won[-G.side]}.`; after(w, me); $('over').hidden = false; (w && (two || me) ? Snd.win : Snd.lose)(); refresh();
 }
 
 // ---------- after a game: pay, stars and the next page of the story
@@ -215,7 +272,7 @@ function after(w, me) {
   if (G.war >= 0) {
     const B = Lore.war[G.war], lost = Rules.fromFen(B.fen).b.filter(p => p > 0).length-G.st.b.filter(p => p > 0).length, t = Math.ceil(G.n/2), P = Forge.p;
     if (me && w) { const got = [true, lost <= B.max, t <= B.turns], had = P.stars[G.war] || 0, n = got.filter(Boolean).length; pay = Math.round(B.pay*(had ? .4 : 1))+Math.max(0, n-had)*Math.round(B.pay*.2); P.stars[G.war] = Math.max(had, n); P.war = Math.max(P.war, G.war+1); $('ovA').textContent = B.name; $('ovB').textContent = 'You won the battle.'; $('ovL').textContent = B.after; $('ovL').hidden = false; $('ovS').innerHTML = goals(B, got); $('ovS').hidden = false; if (Lore.war[G.war+1]) { $('ovNext').hidden = false; $('ovNext').textContent = `Next: ${Lore.war[G.war+1].name}`; } }
-    else { $('ovA').textContent = 'The line broke'; $('ovB').textContent = `Oswin fell on turn ${t}. You keep your scrap. Forge something and come back.`; }
+    else { $('ovA').textContent = 'The line broke'; $('ovB').textContent = `${G.eye && Rules.king(G.st, 1) >= 0 ? 'You' : 'Oswin'} fell on turn ${t}. You keep your scrap. Forge something and come back.`; }
   } else if (w && me) pay = G.mode === 'net' ? 100 : 40+20*G.level;
   if (pay) Forge.earn(pay); else Forge.save(); $('ovForge').hidden = G.mode === 'two' || ![1,2,3,4,5,6].some(Forge.can); $('ovP').textContent = pay ? `+${pay} for the win, ${Forge.p.scrap} in all` : Forge.p.scrap;
 }
@@ -333,8 +390,8 @@ const drawDuel = dt => Duel.render(gl, huds.map(h => ({ f: h.f, x: h.x, y: H-h.y
 const keys = {}, drag = new Map(); let tap0 = null;
 app.addEventListener('pointerdown', e => { Snd.on(); if (scr === 'title' && !e.target.closest('button,input,.veil,#war')) { const [x, y] = local(e), b = Logo.box(W, H); if (x < b[0]+b[2] && y < b[1]+b[3]+topPad && Logo.bang()) { Snd.shot(2, 1, 1); buzz(30); } } if (intro) { if (intro.t > .4 && intro.t < 5.4) intro.t = intro.t < 2.6 ? 2.59 : 5.39; return; } if (e.target.closest('button,input,.veil,.scr,#vs')) return; if (e.pointerType === 'touch' && !touchy) { touchy = true; huds.forEach(h => h.el.classList.remove('mouse')); } const [x, y] = local(e);
   if (scr === 'duel' && !paused) { e.preventDefault(); if (e.pointerType === 'mouse') { if (document.pointerLockElement) { if (e.button === 2) huds[0].f.in.aim = true; else huds[0].f.in.fire = true; return; } if (!touchy && app.requestPointerLock) { try { const p = app.requestPointerLock(); p && p.catch && p.catch(() => {}); } catch {} } } const h = huds.find(h => h.has(x, y)); if (h) { drag.set(e.pointerId, h); h.down(e.pointerId, ...h.to(x, y)); } }
-  else if (scr === 'board' && !paused) tap0 = { x, y, id: e.pointerId, off: view.off, far: 0 }; });
-addEventListener('pointermove', e => { const [x, y] = local(e); if (scr === 'duel') { if (document.pointerLockElement && !paused) { const f = huds[0] && huds[0].f; if (f) { const g = .0023*opt.sens*(1-f.zoom*.5); f.in.dy -= e.movementX*g; f.in.dp -= e.movementY*g; } return; } const h = drag.get(e.pointerId); if (h && !paused) h.move(e.pointerId, ...h.to(x, y)); } else if (scr === 'title' || scr === 'forge') { if (e.buttons || e.pointerType === 'touch') (scr === 'title' ? Menu : Showcase).look(e.movementX || 0); } else if (tap0 && tap0.id === e.pointerId) { const dx = x-tap0.x; tap0.far = Math.max(tap0.far, Math.hypot(dx, y-tap0.y)); if (tap0.far > 14) view.off = clamp(tap0.off-dx*.006*(view.wr ? -1 : 1), -.9, .9); } });
+  else if (scr === 'board' && !paused) tap0 = { x, y, id: e.pointerId, off: eye.k > .6 ? eye.off : view.off, tip: eye.pitch, far: 0 }; });
+addEventListener('pointermove', e => { const [x, y] = local(e); if (scr === 'duel') { if (document.pointerLockElement && !paused) { const f = huds[0] && huds[0].f; if (f) { const g = .0023*opt.sens*(1-f.zoom*.5); f.in.dy -= e.movementX*g; f.in.dp -= e.movementY*g; } return; } const h = drag.get(e.pointerId); if (h && !paused) h.move(e.pointerId, ...h.to(x, y)); } else if (scr === 'title' || scr === 'forge') { if (e.buttons || e.pointerType === 'touch') (scr === 'title' ? Menu : Showcase).look(e.movementX || 0); } else if (tap0 && tap0.id === e.pointerId) { const dx = x-tap0.x; tap0.far = Math.max(tap0.far, Math.hypot(dx, y-tap0.y)); if (tap0.far > 14) if (eye.k > .6) { eye.off = tap0.off+dx*.0058*opt.sens; eye.pitch = clamp(tap0.tip+(y-tap0.y)*.004*opt.sens, -.75, .6); } else view.off = clamp(tap0.off-dx*.006*(view.wr ? -1 : 1), -.9, .9); } });
 const lift = e => { const h = drag.get(e.pointerId); if (h) { h.up(e.pointerId); drag.delete(e.pointerId); } if (document.pointerLockElement && huds[0]) { if (e.button === 2) huds[0].f.in.aim = false; else huds[0].f.in.fire = false; } if (tap0 && tap0.id === e.pointerId) { const t = tap0; tap0 = null; if (e.type === 'pointerup' && t.far <= 14 && scr === 'board') tap(t.x, t.y); } };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift); addEventListener('contextmenu', e => e.preventDefault()); app.addEventListener('touchmove', e => { if (!e.target.closest('.veil,.scr,input')) e.preventDefault(); }, { passive: false });
 const typed = (e, on) => { keys[e.code] = on; if (scr !== 'duel' || !huds[0]) return; const i = huds[0].f.in; if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) { i.mx = (keys.KeyD || keys.ArrowRight ? 1 : 0)-(keys.KeyA || keys.ArrowLeft ? 1 : 0); i.my = (keys.KeyS || keys.ArrowDown ? 1 : 0)-(keys.KeyW || keys.ArrowUp ? 1 : 0); } if (on && !e.repeat) { if (e.code === 'Space') { i.jump = true; e.preventDefault(); } if (e.code === 'KeyR') i.reload = true; if (e.code === 'ShiftLeft' || e.code === 'KeyE') i.abil = true; if (e.code === 'KeyP') pause(!paused); } };
@@ -344,15 +401,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && scr
 function full() { if (APP || !touchy || document.fullscreenElement) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); p && p.catch(() => {}); } catch {} }
 
 // ---------- menus
-function refresh() { $('scT').textContent = Forge.p.scrap; $('resume').hidden = !store.get('game', null); const seg = (el, v) => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === v)); seg($('segLevel'), opt.level); document.querySelectorAll('[data-opt]').forEach(s => seg(s, +opt[s.dataset.opt])); $('sens').value = opt.sens; }
+function refresh() { document.querySelectorAll('[data-hint]').forEach(h => { const solo = h.closest('#solo'); h.textContent = (opt.quick ? 'Smash: real chess with check and checkmate. No duels, every capture is a finishing move.' : 'Duels: every capture is a shootout, and either side can win it.')+(solo && opt.eye ? ' You play from one piece\'s eyes. If it falls, you lose.' : ''); }); $('scT').textContent = Forge.p.scrap; $('resume').hidden = !store.get('game', null); const seg = (el, v) => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === v)); seg($('segLevel'), opt.level); document.querySelectorAll('[data-opt]').forEach(s => seg(s, +opt[s.dataset.opt])); $('sens').value = opt.sens; }
 const pickSeg = (el, key) => el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt[key] = +b.dataset.v; saveOpt(); refresh(); Snd.on(); Snd.tap(); if (key === 'side') size(); });
 pickSeg($('segLevel'), 'level'); document.querySelectorAll('[data-opt]').forEach(s => pickSeg(s, s.dataset.opt)); $('sens').addEventListener('input', e => { opt.sens = +e.target.value; saveOpt(); });
 $('kits').innerHTML = Duel.KIT.slice(1).map((k, i) => `<div>${Art.icon(i+1, 1)}<span><b>${cap(Rules.name[i+1])}</b>, ${k.hp} health. ${k.gun} and ${k.abil}. ${k.info}.</span></div>`).join('');
 const show = id => { $(id).hidden = false; $(id).firstElementChild.scrollTop = 0; }; document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.veil').hidden = true);
-$('openHow').onclick = $('pzHow').onclick = () => show('how'); $('openSet').onclick = $('pzSet').onclick = () => show('set'); $('playBot').onclick = () => show('solo'); $('soloGo').onclick = () => start('bot'); $('playTwo').onclick = () => start('two'); $('resume').onclick = () => { const g = store.get('game', null); if (g) start(g.mode, g); };
+$('openHow').onclick = $('pzHow').onclick = () => show('how'); $('openSet').onclick = $('pzSet').onclick = () => show('set'); $('playBot').onclick = () => show('solo'); $('soloGo').onclick = () => start('bot'); $('playTwo').onclick = () => show('duo'); $('duoGo').onclick = () => start('two'); $('resume').onclick = () => { const g = store.get('game', null); if (g) start(g.mode, g); };
 $('menuBtn').onclick = () => pause(true); $('pzGo').onclick = () => pause(false); $('ovGo').onclick = () => G.mode === 'net' ? online.again() : start(G.mode, null, null, G.war); const quit = () => { game++; if (G && G.mode === 'net') { Net.leave(); online.bar(''); } if (scr === 'duel') fightDone && fightDone(null); fightDone = null; if (Duel.state) leave(); paused = false; busy = false; $('pause').hidden = $('over').hidden = $('promo').hidden = $('vs').hidden = $('bui').hidden = true; title(); }; $('pzQuit').onclick = $('ovQuit').onclick = quit;
 let topPad = 0; const pad = () => { topPad = parseFloat(getComputedStyle(app).getPropertyValue('--st')) || 0; const d = document.createElement('i'); d.style.cssText = 'position:absolute;height:var(--st)'; app.append(d); topPad = d.offsetHeight; d.remove(); }; pad(); addEventListener('resize', pad);
-function title() { scr = 'title'; intro = null; $('intro').hidden = true; $('over').hidden = true; $('title').hidden = false; $('forge').hidden = true; dress(0); Menu.muster(Forge.looks()); $('bui').classList.remove('flip'); view.wr = 0; G = null; refresh(); size(); Menu.enter(0); Logo.enter(); }
+function title() { scr = 'title'; cine = null; eye.k = 0; if (arm) arm.visible = false; bcam.near = .5; intro = null; $('intro').hidden = true; $('over').hidden = true; $('title').hidden = false; $('forge').hidden = true; dress(0); Menu.muster(Forge.looks()); $('bui').classList.remove('flip'); view.wr = 0; G = null; refresh(); size(); Menu.enter(0); Logo.enter(); }
 Menu.oncut = () => { if (scr === 'title') $('cut').animate([{ transform: 'translateX(-130%) skewX(-14deg)' }, { transform: 'translateX(0) skewX(-14deg)', offset: .5 }, { transform: 'translateX(130%) skewX(-14deg)' }], { duration: 340, easing: 'linear' }); };
 
 // ---------- online games
@@ -432,7 +489,7 @@ $('playNet').onclick = () => online.sheet(); $('netHost').onclick = () => online
 
 // The Android back button: close what's on top, then pause, then leave. Returns false when there's nothing left to close.
 function back() {
-  const open = ['set', 'how', 'brief', 'war', 'net', 'solo'].find(v => !$(v).hidden); if (open) { if (open === 'net') Net.leave(); $(open).hidden = true; return true; }
+  const open = ['set', 'how', 'brief', 'war', 'net', 'solo', 'duo'].find(v => !$(v).hidden); if (open) { if (open === 'net') Net.leave(); $(open).hidden = true; return true; }
   if (!$('promo').hidden || !$('vs').hidden) return true; if (!$('over').hidden) { quit(); return true; }
   if (scr === 'forge') { $('fback').onclick(); return true; } if (scr === 'title') return false; if (!$('pause').hidden) { paused = false; $('pause').hidden = true; } else pause(true); return true;
 }
@@ -444,7 +501,7 @@ function frame(now) {
 }
 function step(ms) {
   const dt = Math.min(ms/1000, .05); clock += dt;
-  if (!paused) for (const a of [...anims]) { a.t += dt; const k = Math.min(1, a.t/a.sec); a.fn(k); if (k >= 1) { anims.delete(a); a.r(); } }
+  if (!paused) for (const a of [...anims]) { a.t += dt*(scr === 'board' ? hurry : 1); const k = Math.min(1, a.t/a.sec); a.fn(k); if (k >= 1) { anims.delete(a); a.r(); } }
   { const D = scr === 'duel' && Duel.state; Snd.music(D ? !paused && !D.over && D.freeze <= .9 ? 'duel' : 0 : scr === 'title' ? 'title' : 0, D && D.f.some(f => f.hp < f.max*.3)); }
   if (scr === 'duel') {
     const net = G.mode === 'net', hold = net && online.stale(performance.now()) && !(Duel.state && Duel.state.over); if (net) { online.tick(performance.now()); if (!Net.friend || !Net.friend.away) online.bar(hold ? `Waiting for ${online.name()}` : ''); }
@@ -457,15 +514,16 @@ function step(ms) {
   if (scr === 'title') { if (!$('war').hidden) return; Menu.update(dt); Menu.render(gl, W, H, PR); Logo.render(gl, W, H, PR, dt, topPad); govern(ms); return; }
   { view.yaw += (view.want+view.off-view.yaw)*Math.min(1, dt*5); view.roll += (view.wr-view.roll)*Math.min(1, dt*5); }
   if (holder.children[0]) Stage.tick(holder.children[0], clock);
-  if (intro) introCam(dt); else { aimCam(view.yaw, view.dist, view.tilt, view.roll); const c = Math.cos(view.roll); bcam.setViewOffset(W, H, view.ox*c, view.oy*c, W, H); }
+  if (intro) introCam(dt); else { aimCam(view.yaw, view.dist, view.tilt, view.roll); const c = Math.cos(view.roll); bcam.setViewOffset(W, H, view.ox*c, view.oy*c, W, H); eyeCam(dt); }
+  alive.update(dt);
   bsky.position.copy(bcam.position); blamp.target.position.copy(MID); blamp.position.copy(MID).addScaledVector(blamp.userData.dir, 22); blamp.target.updateMatrixWorld(); bsky.userData.u.tm.value = clock;
-  HB.m.visible = !intro; HB.update(dt, Math.cos(view.roll) < 0 ? -1 : 1);
-  for (const [sq, m] of meshes) if (!anims.size) { const on = sq === sel; m.position.y += ((on ? .28+Math.sin(clock*6)*.05 : 0)-m.position.y)*Math.min(1, dt*14); m.rotation.z = on ? Math.sin(clock*7)*.05 : 0; }
+  HB.m.visible = !intro && !cine && !(G && G.quick); HB.update(dt, Math.cos(view.roll) < 0 ? -1 : 1);
+  for (const [sq, m] of meshes) if (!m.userData.busy) { const on = sq === sel, y = alive.idle(m, sq, on, clock); m.position.y += ((on ? .28+Math.sin(clock*6)*.05 : y)-m.position.y)*Math.min(1, dt*(on ? 14 : 24)); }
   for (const [sq, m] of meshes) { const r = m.userData.rig, t = m.userData.t, want = sq === sel || sq === aimer ? 0 : -Art.REST[t]+Math.sin(clock*1.6+sq)*.035; r.rotation.x += (want-r.rotation.x)*Math.min(1, dt*12); } // picking a piece makes it take aim
-  for (const m of marks.children) { if (m.userData.spin) m.scale.setScalar(1+Math.sin(clock*7)*.07); if (m.userData.pulse) m.scale.setScalar(.95+Math.sin(clock*9)*.1); }
+  for (const m of marks.children) { if (m.userData.pin) { m.position.y = m.userData.pin+Math.sin(clock*5+m.position.x)*.06; m.rotation.y = clock*2; } if (m.userData.spin) m.scale.setScalar(1+Math.sin(clock*7)*.07); if (m.userData.pulse) m.scale.setScalar(.95+Math.sin(clock*9)*.1); }
   bbits.update(dt); gl.shadowMap.autoUpdate = true; gl.autoClear = true; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); Art.res.value.set(W*PR, H*PR); gl.render(bs, bcam); govern(ms);
 }
 addEventListener('resize', () => size()); title(); requestAnimationFrame(frame);
-window.Blunderbuss = { where: (q, h = .35) => { const v = new T.Vector3(at(q)[0], h, at(q)[1]).project(bcam); return [(v.x*.5+.5)*W, (.5-v.y*.5)*H]; }, back, forge, warMap, brief, over, title, step, start, play, get G() { return G; }, get huds() { return huds; }, opt, get scr() { return scr; }, online, get pr() { return PR; } };
+window.Blunderbuss = { become, where: (q, h = .35) => { const v = new T.Vector3(at(q)[0], h, at(q)[1]).project(bcam); return [(v.x*.5+.5)*W, (.5-v.y*.5)*H]; }, back, forge, warMap, brief, over, title, step, start, play, get G() { return G; }, get huds() { return huds; }, opt, get scr() { return scr; }, online, get pr() { return PR; } };
 }
 app.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'fbuy' && !b.disabled) { Snd.on(); Snd.tap(); } }, true);
