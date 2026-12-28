@@ -1,0 +1,5 @@
+global.document={addEventListener(){}};const S=require('../sound.js'),fs=require('fs');fs.mkdirSync('wav',{recursive:true});let tot=0,rows=[];
+for(const k of S.names())for(let n=0;n<S.versions(k);n++){const t=process.hrtime.bigint(),b=S.bake(k,n),ms=Number(process.hrtime.bigint()-t)/1e6;tot+=ms;let p=0,e=0,m=0,bad=0;for(const v of b){if(!isFinite(v))bad++;p=Math.max(p,Math.abs(v));e+=v*v;m+=v}
+ const w=Buffer.alloc(44+b.length*2);w.write('RIFF',0);w.writeUInt32LE(36+b.length*2,4);w.write('WAVEfmt ',8);w.writeUInt32LE(16,16);w.writeUInt16LE(1,20);w.writeUInt16LE(1,22);w.writeUInt32LE(32000,24);w.writeUInt32LE(64000,28);w.writeUInt16LE(2,32);w.writeUInt16LE(16,34);w.write('data',36);w.writeUInt32LE(b.length*2,40);for(let i=0;i<b.length;i++)w.writeInt16LE(Math.max(-1,Math.min(1,b[i]))*32767|0,44+i*2);if(!n)fs.writeFileSync('wav/'+k+'.wav',w);
+ if(bad||p<.5||Math.abs(m/b.length)>.03)console.log('BAD',k,n,bad,p,m/b.length);rows.push([k+n,ms.toFixed(1),(b.length/32000).toFixed(2),Math.sqrt(e/b.length).toFixed(3)])}
+rows.sort((a,b)=>b[1]-a[1]);console.log('count',rows.length,'total ms',tot|0,'slowest',JSON.stringify(rows.slice(0,8)));

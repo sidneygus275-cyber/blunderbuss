@@ -57,7 +57,8 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 | `direct.js` | Phone-to-phone connection for the app |
 | `menu.js` | The slow-motion battle behind the title |
 | `forge.js` | The Forge's 3D stage |
-| `game.js` | Screens, board, controls, sound and the main loop |
+| `sound.js` | Every sound effect, voice and tune, worked out in code |
+| `game.js` | Screens, board, controls and the main loop |
 
 All models, sounds and effects are made in code. There are no image, audio or model files.
 
@@ -69,4 +70,4 @@ The app bundles Three.js and PeerJS (both MIT) and the fonts Dela Gothic One and
 
 ## Tests
 
-`node test/perft.js` checks the chess rules against known move counts. `test/fake_room.js` stands in for the online connection, with lag, so two local tabs can play each other.
+`node test/perft.js` checks the chess rules against known move counts. `node test/sounds.js` bakes every sound, checks it and writes them out as WAV files. `test/fake_room.js` stands in for the online connection, with lag, so two local tabs can play each other.

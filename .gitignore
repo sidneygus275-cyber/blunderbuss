@@ -3,3 +3,5 @@ android/build/
 *.keystore
 password.txt
 *.apk
+test/wav/
+wav/

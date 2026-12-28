@@ -2,27 +2,12 @@
 {
 const $ = id => document.getElementById(id), T = THREE, app = $('app'), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wait = ms => new Promise(r => setTimeout(r, ms));
 const store = Store;
-const opt = Object.assign({ sens: 1, auto: 1, side: 0, sound: 1, vib: 1, level: 1, color: 1, nick: '' }, store.get('opt', {})), saveOpt = () => store.set('opt', opt);
+const opt = Object.assign({ sens: 1, auto: 1, side: 0, sound: 1, music: 1, vib: 1, level: 1, color: 1, nick: '' }, store.get('opt', {})), saveOpt = () => store.set('opt', opt);
 const cap = s => s[0].toUpperCase()+s.slice(1), ARMY = { 1: 'Bone', '-1': 'Ink' };
 const APP = /BlunderbussApp/.test(navigator.userAgent); // inside the Android app
 $('load').hidden = true;
 
-// ---------- sound: all synthesised
-const Snd = (() => {
-  let ac, out, noise, beat = 0, next = 0;
-  const on = () => { if (!ac) { try { ac = new (window.AudioContext || webkitAudioContext)(); out = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = .5; out.connect(g).connect(ac.destination); noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1; } catch { ac = null; } } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); };
-  const tone = (f0, f1, len, vol, type = 'square', at = 0) => { if (!ac || !opt.sound) return; const t = ac.currentTime+at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t+len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+len); o.connect(g).connect(out); o.start(t); o.stop(t+len); };
-  const hiss = (f, len, vol, at = 0, q = .8, type = 'bandpass') => { if (!ac || !opt.sound) return; const t = ac.currentTime+at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(60, f*.3), t+len); b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+len); s.connect(b).connect(g).connect(out); s.start(t, Math.random()*.5, len); };
-  const S = {
-    shot(t, v = 1, mk = 1) { if (mk > 3) { const f = [0,1700,900,2400,420,2100,1300][t]; tone(f, f*.16, t === 5 ? .07 : .2, .26*v, 'sawtooth'); tone(f*1.5, f*.3, t === 5 ? .05 : .13, .1*v); hiss(3800, .05, .22*v); if (t === 4 || t === 2) tone(120, 40, .22, .5*v, 'sine'); return; } if (mk === 2) hiss(6500, .16, .16*v, .05, .8, 'highpass'); [0, () => { hiss(2600, .1, .5*v); tone(520, 120, .08, .22*v); }, () => { hiss(1100, .28, 1*v); tone(150, 40, .2, .5*v, 'sine'); }, () => { hiss(3400, .3, .7*v); tone(900, 60, .28, .3*v, 'sawtooth'); }, () => { hiss(500, .25, .8*v); tone(110, 50, .22, .6*v, 'sine'); }, () => { hiss(3200, .05, .35*v); tone(700, 260, .05, .16*v); }, () => { hiss(1500, .2, .9*v); tone(260, 50, .18, .4*v); }][t](); },
-    hit(h) { tone(h ? 1500 : 1000, h ? 1900 : 1100, .06, .22, 'triangle'); }, hurt() { tone(190, 70, .14, .4, 'sawtooth'); }, boom() { hiss(420, .6, 1.2, 0, .5, 'lowpass'); tone(95, 28, .5, .8, 'sine'); },
-    step() { hiss(320, .05, .1); }, jump() { tone(260, 480, .09, .12, 'triangle'); }, pad() { tone(200, 900, .25, .25, 'triangle'); }, reload() { hiss(2200, .04, .25); hiss(1500, .05, .3, .16); }, ready() { hiss(2800, .05, .4); tone(700, 900, .05, .1); },
-    clang() { [1870, 2810, 4120].forEach((q, i) => tone(q, q*.985, .5-i*.1, .22-i*.05, 'triangle')); hiss(5200, .08, .5); hiss(900, .12, .5); tone(140, 60, .16, .5, 'sine'); [1870, 2810].forEach(q => tone(q*1.06, q*1.04, .4, .16, 'triangle', .24)); hiss(5200, .06, .35, .24); }, abil() { tone(300, 1200, .2, .2, 'sawtooth'); }, heal() { [520, 660, 880].forEach((f, i) => tone(f, f, .12, .18, 'triangle', i*.07)); }, tap() { tone(420, 520, .05, .12, 'triangle'); }, place() { hiss(700, .07, .5); tone(170, 90, .09, .4, 'sine'); },
-    kill() { S.boom(); [196, 262, 330, 392].forEach((f, i) => tone(f, f, .3, .16, 'square', .25+i*.11)); }, lose() { S.boom(); [330, 262, 208, 156].forEach((f, i) => tone(f, f, .35, .16, 'square', .25+i*.14)); }, bell() { tone(880, 860, .5, .3, 'triangle'); tone(1320, 1300, .35, .15, 'triangle'); },
-    music(go) { if (!ac || !go || !opt.sound) { next = 0; return; } if (!next || next < ac.currentTime-.3) next = ac.currentTime+.05; while (next < ac.currentTime+.12) { const at = next-ac.currentTime, b = beat++ % 16; if ([0,3,6,8,11,14].includes(b)) tone(b % 8 ? 98 : 78, 38, .16, .34, 'sine', at); if (b % 4 === 2) hiss(5200, .03, .1, at); if (b % 8 === 4) hiss(1300, .1, .22, at); if (b % 2 === 0) { const n = [55,55,65.4,55,49,49,58.3,65.4][b/2]; tone(n*2, n*2, .1, .07, 'sawtooth', at); } next += .112; } }
-  };
-  return Object.assign(S, { on });
-})();
+Snd.load(opt); // see sound.js
 const buzz = p => { if (opt.vib && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 
 // ---------- canvas and automatic sharpness
@@ -95,8 +80,8 @@ function pick(x, y) { rc.setFromCamera({ x: x/W*2-1, y: 1-y/H*2 }, bcam); let be
 
 // ---------- small animation helper
 const anims = new Set(), anim = (sec, fn) => new Promise(r => anims.add({ t: 0, sec, fn, r })), ease = t => t < .5 ? 2*t*t : 1-(-2*t+2)**2/2;
-const hop = (m, sq, sec = .34, high = .8) => { const a = m.position.clone(), [x, z] = at(sq); return anim(sec, t => { const e = ease(t); m.position.set(a.x+(x-a.x)*e, a.y*(1-e)+Math.sin(Math.PI*t)*high, a.z+(z-a.z)*e); }); };
-const wipe = async open => { const f = ['circle(0 at 50% 50%)', 'circle(75% at 50% 50%)'], w = $('wipe'); w.style.clipPath = f[open ? 1 : 0]; await w.animate({ clipPath: open ? f : [f[1], f[0]] }, { duration: 260, easing: 'ease-in-out' }).finished.catch(() => {}); };
+const hop = (m, sq, sec = .34, high = .8) => { Snd.hop(); const a = m.position.clone(), [x, z] = at(sq); return anim(sec, t => { const e = ease(t); m.position.set(a.x+(x-a.x)*e, a.y*(1-e)+Math.sin(Math.PI*t)*high, a.z+(z-a.z)*e); }); };
+const wipe = async open => { const f = ['circle(0 at 50% 50%)', 'circle(75% at 50% 50%)'], w = $('wipe'); if (open) Snd.wipe(); w.style.clipPath = f[open ? 1 : 0]; await w.animate({ clipPath: open ? f : [f[1], f[0]] }, { duration: 260, easing: 'ease-in-out' }).finished.catch(() => {}); };
 
 // ---------- game flow
 const human = c => G.mode === 'two' || c === G.side;
@@ -139,7 +124,7 @@ function tap(x, y) {
   const cand = sel >= 0 ? opts.find(m => m.to === near && m.cap >= 0) || opts.find(m => m.to === sq) : null;
   if (cand && !(near >= 0 && b[near]*c > 0 && near !== sel && b[sq]*c > 0)) { play(cand); return; }
   const s = near >= 0 && b[near]*c > 0 ? near : sq >= 0 && b[sq]*c > 0 ? sq : -1; if (s < 0 || s === sel) { sel = -1; opts = []; drawMarks(); return; }
-  sel = s; opts = Rules.moves(G.st).filter(m => m.from === s); const k = Duel.KIT[Math.abs(b[s])], n = new Set(opts.filter(m => m.cap >= 0).map(m => m.to)).size; Snd.tap(); buzz(8); drawMarks();
+  sel = s; opts = Rules.moves(G.st).filter(m => m.from === s); const k = Duel.KIT[Math.abs(b[s])], n = new Set(opts.filter(m => m.cap >= 0).map(m => m.to)).size; Snd.tap(k ? Math.abs(b[s]) : 0); buzz(8); drawMarks();
   say(`${cap(name(b[s]))}: ${Forge.GUNS[Math.abs(b[s])][Art.digits(G.load[c].look[Math.abs(b[s])])[0]-1]}`, opts.length ? n ? `${k.info}. ${n} ${n > 1 ? 'duels' : 'duel'} in reach.` : k.info+'.' : 'No moves from here.', b[s]);
 }
 async function play(m) {
@@ -152,7 +137,7 @@ async function play(m) {
     if (won) { shatter(v, d); await hop(a, m.to, .3, .5); }
     else { const [x, z] = at(m.cap), o = a.position.clone(); await anim(.22, t => { a.position.x = o.x+(x-o.x)*.6*t; a.position.z = o.z+(z-o.z)*.6*t; }); shatter(a, p); buzz(30); }
   } else { const r = m.rook && meshes.get(m.rook[0]); await Promise.all([hop(a, m.to), r && wait(90).then(() => hop(r, m.rook[1], .34, 1.4))]); }
-  Snd.place(); if (id !== game) return;
+  Snd.place(Math.abs(p) === 4 || Math.abs(p) === 6); if (id !== game) return;
   if (m.promo && won && human(c)) { m = Object.assign({}, m, { promo: await askPromo(c) }); if (G.mode === 'net') Net.set({ pr: { g: G.gid, n: G.n, t: m.promo } }); }
   else if (m.promo && won && G.mode === 'net') { say(`${online.name()} is promoting a pawn`, '', p); let q; while (!(q = Net.friend && Net.friend.p.pr) || q.n !== G.n || q.g !== G.gid) { await wait(120); if (id !== game) return; } m = Object.assign({}, m, { promo: [2,3,4,5].includes(q.t) ? q.t : 5 }); }
   if (id !== game) return;
@@ -163,12 +148,12 @@ async function play(m) {
   busy = false; turn();
 }
 // Scrap: full price for theirs, a third for salvaging your own.
-function scrap(l) { if (G.mode === 'two') return ''; const mine = Math.sign(l) === G.side, n = Forge.earn(Forge.DROP[Math.abs(l)]*(G.war >= 0 ? 1+G.era*.45 : 1+G.era*.25)*(mine ? .33 : 1)); $('scB').textContent = Forge.p.scrap; $('scB').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320); return ` +${n} scrap.`; }
-function shatter(m, p) { if (!m) return; m.visible = false; bbits.burst(m.position.clone().setY(.6), p > 0 ? [Art.BONE, '#ffc9a0'] : [Art.INK, '#6a4fd0'], 34, 3.4, .13, 9, 1.1); bbits.burst(m.position.clone().setY(.6), ['#ffd23a', '#fff2b0'], 14, 2.6, .1, 7, 1.6); Snd.boom(); }
+function scrap(l) { if (G.mode === 'two') return ''; const mine = Math.sign(l) === G.side, n = Forge.earn(Forge.DROP[Math.abs(l)]*(G.war >= 0 ? 1+G.era*.45 : 1+G.era*.25)*(mine ? .33 : 1)); $('scB').textContent = Forge.p.scrap; if (n) setTimeout(Snd.scrap, 420); $('scB').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320); return ` +${n} scrap.`; }
+function shatter(m, p) { if (!m) return; m.visible = false; bbits.burst(m.position.clone().setY(.6), p > 0 ? [Art.BONE, '#ffc9a0'] : [Art.INK, '#6a4fd0'], 34, 3.4, .13, 9, 1.1); bbits.burst(m.position.clone().setY(.6), ['#ffd23a', '#fff2b0'], 14, 2.6, .1, 7, 1.6); Snd.smash(); }
 const askPromo = c => new Promise(r => { $('promoRow').innerHTML = [5,4,3,2].map(t => `<button data-t="${t}" aria-label="${Rules.name[t]}">${Art.icon(t, c)}</button>`).join(''); $('promo').hidden = false; $('promo').firstElementChild.style.transform = view.wr ? 'rotate(180deg)' : ''; $('promoRow').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('promo').hidden = true; r(+b.dataset.t); }; });
 function over(w, why) {
   G.done = true; save(); busy = true; $('ovGo').textContent = 'Play again'; $('ovGo').disabled = false; const two = G.mode === 'two', me = w === G.side; $('ovA').textContent = !w ? 'Draw' : two ? `${ARMY[w]} wins` : me ? 'You win' : 'You lost'; $('ovB').textContent = !w ? why+'.' : `${ARMY[-w]}'s king fell in a duel after ${Math.ceil(G.n/2)} ${G.n > 2 ? 'turns' : 'turn'}.`;
-  $('ovC').textContent = two ? `Duels won: Bone ${G.won[1]}, Ink ${G.won[-1]}` : `Duels won: ${G.won[G.side]}. Duels lost: ${G.won[-G.side]}.`; after(w, me); $('over').hidden = false; (w && (two || me) ? Snd.kill : Snd.lose)(); refresh();
+  $('ovC').textContent = two ? `Duels won: Bone ${G.won[1]}, Ink ${G.won[-1]}` : `Duels won: ${G.won[G.side]}. Duels lost: ${G.won[-G.side]}.`; after(w, me); $('over').hidden = false; (w && (two || me) ? Snd.win : Snd.lose)(); refresh();
 }
 
 // ---------- after a game: pay, stars and the next page of the story
@@ -262,25 +247,25 @@ const hudOf = f => huds.find(h => h.f === f);
 function fx(k, f, d) {
   const h = f && hudOf(f), me = huds[0] && huds[0].f, far = f && !h ? clamp(1.1-f.pos.distanceTo(me.pos)/34, .25, 1)*.7 : 1;
   if (k === 'shot') { Snd.shot(f.t, far, f.look); if (h) { Duel.shake(f.c, f.k.kick*14); buzz(f.k.dmg > 30 || f.k.pel ? 22 : 7); } }
-  else if (k === 'hit' && h) { Snd.hit(d.head); h.q.mk.animate([{ opacity: 1, transform: `scale(${d.head ? 1.5 : 1.1})` }, { opacity: 0, transform: 'scale(.8)' }], 220); h.q.num.textContent = d.amt; h.q.num.style.color = d.head ? '#ffd23a' : ''; h.q.num.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-34px)' }], 520); }
-  else if (k === 'hurt' && h) { Snd.hurt(); buzz(28); Duel.shake(f.c, 1); h.q.pain.animate([{ opacity: .8 }, { opacity: 0 }], 320); if (d.from) { h.q.from.style.transform = `rotate(${-Duel.yawTo(f, d.from)}rad)`; h.q.from.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], 900); } }
-  else if (k === 'step') { if (h) Snd.step(); } else if (k === 'boom') { Snd.boom(); huds.forEach(x => Duel.shake(x.f.c, clamp(1.6-x.f.pos.distanceTo(d.p)/9, 0, 1.4))); }
-  else if (k === 'jump' || k === 'pad' || k === 'reload' || k === 'ready') { if (h) Snd[k](); } else if (k === 'abil') { Snd.abil(); if (h) buzz(18); } else if (k === 'heal') { Snd.heal(); if (h) h.text('+35', '', 700); else huds[0].text('Ink pot taken', '', 700); }
-  else if (k === 'crown') { Snd.bell(); if (h) h.text('The crown holds', '', 1200); } else if (k === 'block') Snd.hit(1); else if (k === 'pot') huds.forEach(x => x.text('Health!', 'It spawned in the middle', 900)); else if (k === 'tide') huds.forEach(x => x.text('Ink is rising', 'Stay near the middle', 1200));
-  else if (k === 'kill') { buzz([40, 60, 90]); (h ? Snd.kill : Snd.lose)(); huds.forEach(x => { x.el.classList.add('done'); for (const n of ['stick', 'x']) x.q[n].style.display = 'none'; for (const b in x.b) x.b[b].el.style.display = 'none'; x.text(x.f === f ? `${cap(name(f.t))} lives` : 'Shattered', '', 3000); }); }
+  else if (k === 'hit' && h) { Snd.hit(d.head, huds.length < 2 && f.foe.t); h.q.mk.animate([{ opacity: 1, transform: `scale(${d.head ? 1.5 : 1.1})` }, { opacity: 0, transform: 'scale(.8)' }], 220); h.q.num.textContent = d.amt; h.q.num.style.color = d.head ? '#ffd23a' : ''; h.q.num.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-34px)' }], 520); }
+  else if (k === 'hurt' && h) { Snd.hurt(f.t); buzz(28); Duel.shake(f.c, 1); h.q.pain.animate([{ opacity: .8 }, { opacity: 0 }], 320); if (d.from) { h.q.from.style.transform = `rotate(${-Duel.yawTo(f, d.from)}rad)`; h.q.from.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], 900); } }
+  else if (k === 'step') { if (h) Snd.step(); } else if (k === 'boom') { Snd.boom(me ? clamp(1.35-me.pos.distanceTo(d.p)/26, .3, 1) : 1); huds.forEach(x => Duel.shake(x.f.c, clamp(1.6-x.f.pos.distanceTo(d.p)/9, 0, 1.4))); }
+  else if (k === 'jump' || k === 'pad' || k === 'reload' || k === 'ready') { if (h) Snd[k](); } else if (k === 'abil') { Snd.abil(f.t, far); if (h) buzz(18); } else if (k === 'heal') { Snd.heal(); if (h) h.text('+35', '', 700); else huds[0].text('Ink pot taken', '', 700); }
+  else if (k === 'crown') { Snd.crown(); if (h) h.text('The crown holds', '', 1200); } else if (k === 'block') Snd.block(); else if (k === 'pot') { Snd.pot(); huds.forEach(x => x.text('Health!', 'It spawned in the middle', 900)); } else if (k === 'tide') { Snd.tide(); huds.forEach(x => x.text('Ink is rising', 'Stay near the middle', 1200)); }
+  else if (k === 'kill') { buzz([40, 60, 90]); (h ? Snd.kill : Snd.fall)(f.t, f.foe.t); huds.forEach(x => { x.el.classList.add('done'); for (const n of ['stick', 'x']) x.q[n].style.display = 'none'; for (const b in x.b) x.b[b].el.style.display = 'none'; x.text(x.f === f ? `${cap(name(f.t))} lives` : 'Shattered', '', 3000); }); }
 }
 let freshDuel = store.get('taught', 0);
 async function fight(m, p, d) {
   const id = game, net = G.mode === 'net', never = new Promise(() => {});
   const sq = m.cap, c = Math.sign(p), two = G.mode === 'two', stars = G.stars, info = (v, s) => { const t = Math.abs(v), c = Math.sign(v), L = v ? G.load[c] : null; return { t, c, stars: stars[s], look: L ? L.look[t] : 1, mk: L ? L.mk[t] : 1, parts: L ? L.parts[t] : null }; }, pool = Art.ERA_PALS[G.era], A = info(p, m.from), B = info(d, sq), low = two ? 1 : G.side, mine = A.c === low ? A : B, foe = mine === A ? B : A, f = sq & 7, r = sq >> 3;
   const pan = (x, cls) => { const k = Duel.KIT[x.t]; return `<div class="${cls}"><h2 class="pop">${x.c === low || two ? Lore.who[x.t].role : cap(Rules.name[x.t])}</h2><p>${k.info}</p><em>${x === A ? 'Attacking</em><em>+12% health' : 'Defending '+Rules.sq(sq)}</em><em>${Forge.GUNS[x.t][Art.digits(x.look)[0]-1]}</em>${x.stars ? ` <em>${x.stars} ${x.stars > 1 ? 'rings' : 'ring'}, +${x.stars*10}</em>` : ''}</div>`; };
-  await wipe(true); if (id !== game) return never; const vs = $('vs'); vs.innerHTML = pan(foe, 'f'+(two && H > W ? ' turn' : ''))+pan(mine, 'm'); vs.hidden = false; $('bui').hidden = true; Faceoff.set(foe, mine); Faceoff.render(gl, W, H, 0, two && H > W); await wipe(false); if (id !== game) return never; Snd.bell();
+  Snd.cast(A, B); await wipe(true); if (id !== game) return never; const vs = $('vs'); vs.innerHTML = pan(foe, 'f'+(two && H > W ? ' turn' : ''))+pan(mine, 'm'); vs.hidden = false; $('bui').hidden = true; Faceoff.set(foe, mine); Faceoff.render(gl, W, H, 0, two && H > W); Snd.sting(); await wipe(false); if (id !== game) return never;
   const st = Duel.begin({ sq, map: (f+2*r) % 4, pal: G.war >= 0 && Math.abs(d) === 6 ? Lore.war[G.war].pal : pool[(f*3+r+1) % pool.length], box: G.st.box, bone: A.c > 0 ? A : B, inkp: A.c < 0 ? A : B, attacker: c, ctrl: { 1: two || G.side > 0 ? 'human' : 'bot', '-1': two || G.side < 0 ? 'human' : 'bot' }, level: G.war >= 0 ? Lore.war[G.war].bot : G.level, fx, freeze: 1.1, net: net ? { me: G.side, died: c => online.died(c) } : null, statues: Array.from(G.st.b).map((v, s) => ({ ...info(v, s), mk: G.load[Math.sign(v) || 1].look[Math.abs(v)] || 1, sq: s })).filter(x => x.t && x.sq !== m.from && x.sq !== m.cap) });
   huds = two ? [new Hud(st.f[0], false, true), new Hud(st.f[1], H > W, true)] : [new Hud(st.f.find(x => x.c === G.side), false, false)]; $('huds').hidden = true; layout(); drawDuel(0); Faceoff.render(gl, W, H, 0, two && H > W); // first draw behind the splash, so shaders are ready
   const t0 = clock; await new Promise(r => { const go = () => { vs.removeEventListener('pointerdown', early); r(); }, early = () => { if (clock-t0 > .5) go(); }; vs.addEventListener('pointerdown', early); setTimeout(go, 2300); }); if (id !== game) return never;
   if (net) { Net.set({ rd: G.gid+G.n, r: null, d: null }); online.bar(`Waiting for ${online.name()}`); while (!Net.friend || Net.friend.away || Net.friend.p.rd !== G.gid+G.n) { await wait(40); if (id !== game) return never; if (c !== G.side && Net.friend && !Net.friend.away && !Net.friend.p.mv) { undo(); return never; } } online.bar(''); online.heard = performance.now(); }
   await wipe(true); if (id !== game) return never; vs.hidden = true; $('bui').hidden = true; $('huds').hidden = false; scr = 'duel'; size(); if (!two) pzBtn(); st.freeze = 1.1; await wipe(false);
-  huds.forEach(h => h.text('Fight', freshDuel || !touchy ? '' : 'Left thumb moves, right thumb aims', 1000)); if (!freshDuel) { freshDuel = 1; store.set('taught', 1); }
+  Snd.bell(); huds.forEach(h => h.text('Fight', freshDuel || !touchy ? '' : 'Left thumb moves, right thumb aims', 1000)); if (!freshDuel) { freshDuel = 1; store.set('taught', 1); }
   const win = await new Promise(r => fightDone = r); if (win === null) return never; await wipe(true); if (id !== game) return never; leave(); scr = 'board'; $('bui').hidden = false; fit(); await wipe(false); return win;
 }
 let fightDone = null;
@@ -401,9 +386,10 @@ function frame(now) {
 function step(ms) {
   const dt = Math.min(ms/1000, .05); clock += dt;
   if (!paused) for (const a of [...anims]) { a.t += dt; const k = Math.min(1, a.t/a.sec); a.fn(k); if (k >= 1) { anims.delete(a); a.r(); } }
+  { const D = scr === 'duel' && Duel.state; Snd.music(D ? !paused && !D.over && D.freeze <= .9 ? 'duel' : 0 : scr === 'title' ? 'title' : 0, D && D.f.some(f => f.hp < f.max*.3)); }
   if (scr === 'duel') {
     const net = G.mode === 'net', hold = net && online.stale(performance.now()) && !(Duel.state && Duel.state.over); if (net) { online.tick(performance.now()); if (!Net.friend || !Net.friend.away) online.bar(hold ? `Waiting for ${online.name()}` : ''); }
-    if (!paused && !hold) { Duel.update(dt, { auto: !!opt.auto }); const D = Duel.state; Snd.music(D && !D.over); if (D) { huds.forEach(h => h.tick()); if (D.over && D.endT > 3 && fightDone) { const r = fightDone; fightDone = null; r(D.winner.c); } } }
+    if (!paused && !hold) { Duel.update(dt, { auto: !!opt.auto }); const D = Duel.state; if (D) { huds.forEach(h => h.tick()); if (D.over && D.endT > 3 && fightDone) { const r = fightDone; fightDone = null; r(D.winner.c); } } }
     if (Duel.state) { drawDuel(dt); govern(ms); } return;
   }
   if (!$('vs').hidden) { Faceoff.render(gl, W, H, dt, G && G.mode === 'two' && H > W); return; }
@@ -420,3 +406,4 @@ function step(ms) {
 addEventListener('resize', () => size()); title(); requestAnimationFrame(frame);
 window.Blunderbuss = { back, forge, warMap, brief, over, title, step, start, play, get G() { return G; }, get huds() { return huds; }, opt, get scr() { return scr; }, online, get pr() { return PR; } };
 }
+app.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'fbuy' && !b.disabled) { Snd.on(); Snd.tap(); } }, true);
