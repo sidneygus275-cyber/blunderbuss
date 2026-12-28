@@ -31,16 +31,18 @@ const Showcase = (() => {
 // The face-off before a duel, and the little portraits on the war map: real models, not icons.
 const Faceoff = (() => {
   const T = THREE, scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 60), spot = [new T.Group(), new T.Group()], sun = new T.DirectionalLight(0xffffff, 1), v = new T.Color(); sun.position.set(-.5, 1, 1.1); scene.add(sun, ...spot); let t = 0, made = [null, null];
+  // spinning print rays behind each fighter
+  const rays = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { a: { value: new T.Color() }, b: { value: new T.Color() }, tm: { value: 0 }, c: { value: new T.Vector2() }, r: { value: 1 }, cell: Art.cell }, vertexShader: 'varying vec2 q; void main(){ q=position.xy; gl_Position=vec4(position.xy,.999,1.); }', fragmentShader: 'varying vec2 q; uniform vec3 a,b; uniform vec2 c; uniform float tm,r,cell; void main(){ vec2 p=(q-c)*vec2(r,1.); float k=step(.5,fract(atan(p.y,p.x)*14./6.2832+tm*.09)); float l=length(p); vec2 g=mat2(.7071,-.7071,.7071,.7071)*gl_FragCoord.xy/(cell*1.2); float d=step(length(fract(g)-.5),.62*smoothstep(1.5,.2,l)); gl_FragColor=vec4(mix(a,b,max(k*.75,d*(1.-k))),1.); }' })); rays.frustumCulled = false; rays.renderOrder = -5; rays.visible = false; scene.add(rays);
   const shoot = (gl, i, x, y, w, h, bg, roll, side, near = 0) => {
     spot[0].visible = i === 0; spot[1].visible = i === 1; const H0 = made[i].h, tall = w/h < 1.6, d = near || (tall ? 6.1 : 5.6); cam.aspect = w/h; cam.position.set(0, 1.35, d); cam.lookAt(0, H0*.5+.06, 0); cam.rotateZ(roll); cam.clearViewOffset(); cam.setViewOffset(w, h, side*w*(roll ? -1 : 1), 0, w, h); cam.updateProjectionMatrix();
-    gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); gl.setClearColor(v.set(bg), 1); gl.clear(); Art.res.value.set(w*gl.getPixelRatio(), h*gl.getPixelRatio()); gl.render(scene, cam);
+    gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.setScissorTest(true); gl.setClearColor(v.set(bg), 1); gl.clear(); rays.visible = !near; if (!near) { const u = rays.material.uniforms; u.a.value.set(bg); u.b.value.set(i ? '#ffe68a' : '#ff8a5c'); u.tm.value = i ? t : -t; u.r.value = w/h; u.c.value.set(-side*2*(roll ? -1 : 1), roll ? .1 : -.1); const hit = t > .5 ? Math.exp((.5-t)*7) : 0; cam.position.x += (Math.random()-.5)*hit*.35; cam.position.y += (Math.random()-.5)*hit*.35; cam.position.z -= Math.min(.7, t*.22)+hit*.5; cam.updateMatrixWorld(); } Art.res.value.set(w*gl.getPixelRatio(), h*gl.getPixelRatio()); gl.render(scene, cam);
   };
   return {
     // a is the other side, b is you
     set(a, b) { t = 0; [a, b].forEach((p, i) => { spot[i].clear(); const m = Art.piece(p.t, p.c, { stars: p.stars || 0, mk: p.look || 1, set: Art.mats.army, shadow: false }); m.rotation.y = 0; spot[i].add(m); made[i] = { m, h: Art.H[p.t] }; }); },
     render(gl, W, H, dt, turned) {
-      t += dt; const k = 1-Math.pow(1-Math.min(1, t*2.4), 3); Art.fogR.value.set(60, 300); gl.autoClear = false; gl.shadowMap.autoUpdate = false;
-      spot.forEach((s, i) => { s.rotation.y = (i ? .62 : -.62)+Math.sin(t*1.4+i)*.07; s.position.set((i ? -1 : 1)*(1-k)*4, Math.abs(Math.sin(t*5))*.02, 0); made[i].m.userData.rig.rotation.x = -.5*(1-k)+Math.sin(t*2+i)*.03; });
+      t += dt; const k = 1-Math.pow(1-Math.min(1, Math.max(0, t-.1)*2.6), 3); Art.fogR.value.set(60, 300); gl.autoClear = false; gl.shadowMap.autoUpdate = false;
+      spot.forEach((s, i) => { s.rotation.y = (i ? .62 : -.62)+Math.sin(t*1.4+i)*.07; s.position.set((i ? -1 : 1)*(1-k)*4.5, Math.abs(Math.sin(t*5))*.02, 0); made[i].m.userData.rig.rotation.x = -.5*(1-k)+Math.sin(t*2+i)*.03; });
       const gap = 3; if (H > W) { shoot(gl, 0, 0, H/2+gap, W, H/2-gap, '#ff5533', turned ? Math.PI : 0, -.235); shoot(gl, 1, 0, 0, W, H/2-gap, '#ffd23a', 0, .235); } else { shoot(gl, 1, 0, 0, W/2-gap, H, '#ffd23a', 0, .21); shoot(gl, 0, W/2+gap, 0, W/2-gap, H, '#ff5533', 0, -.21); }
       gl.setScissorTest(false); gl.setClearColor(0x000000, 1);
     },
