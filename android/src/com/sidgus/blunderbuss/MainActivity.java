@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
         s.setSupportZoom(false);
-        s.setUserAgentString(s.getUserAgentString() + " BlunderbussApp/1.9");
+        s.setUserAgentString(s.getUserAgentString() + " BlunderbussApp/1.9.1");
         web.setWebViewClient(new Files());
         setContentView(web);
         hideBars();

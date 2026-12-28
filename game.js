@@ -47,8 +47,8 @@ function carve(box) {
   slabs.children.forEach(m => m.geometry.dispose()); slabs.clear(); const top = new T.Mesh(new T.BoxGeometry(cols, .3, rows), topM), g = Art.merge([Art.box(cols+.5, .6, rows+.5, 0, -.42, 0), Art.box(cols+.9, .3, rows+.9, 0, -.85, 0)]); top.position.y = -.15; top.receiveShadow = true; slabs.add(top, new T.Mesh(g, rimM), new T.Mesh(g, lineM)); slabs.position.copy(MID);
 }
 carve(null);
-const boardSet = Art.mats.army, disc = new T.CircleGeometry(.17, 20).rotateX(-Math.PI/2), plate = new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), ringG = new T.RingGeometry(.4, .5, 28).rotateX(-Math.PI/2), chevG = new T.ShapeGeometry(new T.Shape([[-.17,-.1],[0,.07],[.17,-.1],[.17,.03],[0,.2],[-.17,.03]].map(p => new T.Vector2(...p)))).rotateX(-Math.PI/2).rotateY(Math.PI), bossG = new T.RingGeometry(.42, .6, 9, 1).rotateX(-Math.PI/2);
-const flatM = (c, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o }), K = { dot: flatM('#2338ff'), cap: flatM('#17121f'), cap2: flatM('#ff3b30'), sel: flatM('#ffd23a'), last: flatM('#ffd23a', .55), king: flatM('#2338ff'), hot: flatM('#ff3b30', .7), gone: flatM('#0b0512', .92) };
+const boardSet = Art.mats.army, disc = new T.CircleGeometry(.17, 20).rotateX(-Math.PI/2), plate = new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), ringG = new T.RingGeometry(.4, .5, 28).rotateX(-Math.PI/2), bossG = new T.RingGeometry(.42, .6, 9, 1).rotateX(-Math.PI/2);
+const flatM = (c, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o }), K = { dot: flatM('#2338ff'), cap: flatM('#17121f'), sel: flatM('#ffd23a'), last: flatM('#ffd23a', .55), king: flatM('#2338ff'), hot: flatM('#ff3b30', .7), gone: flatM('#0b0512', .92) };
 const at = sq => [(sq & 7)-3.5, 3.5-(sq >> 3)];
 const mark = (g, m, sq, y = .012) => { const o = new T.Mesh(g, m); o.position.set(at(sq)[0], y, at(sq)[1]); marks.add(o); return o; };
 const PS = .74, meshes = new Map();
@@ -128,7 +128,7 @@ function start(mode, old, net, war = -1) {
   G = old ? { st: { b: old.b, turn: old.turn, castle: old.castle, ep: old.ep, box: old.war >= 0 && old.fen === Lore.war[old.war].fen ? Rules.fromFen(old.fen).box : null }, stars: old.stars, worn: old.worn ? old.worn.slice() : new Array(64).fill(0), mode: old.mode, level: old.level, side: old.side, last: old.last, won: old.won, n: old.n, gid: old.gid || '', war: old.war ?? -1 } : { st: Rules.start(), stars: new Array(64).fill(0), worn: new Array(64).fill(0), mode, level: opt.level, side: mode === 'two' ? 1 : net ? net.side : opt.color, gid: net ? net.gid : '', last: null, won: { 1: 0, '-1': 0 }, n: 0, war };
   const B = G.war >= 0 && Lore.war[G.war]; if (B && !old) { G.st = Rules.fromFen(B.fen); G.side = 1; G.level = B.deep; }
   G.tw = !B ? null : old && War.fair(old.tw, G.war) ? old.tw : War.begin(G, B.boss); touching = false; intro = null; $('intro').hidden = true;
-  { const solo = G.mode === 'bot', from = old || { quick: opt.quick, eye: opt.eye }; G.quick = G.mode === 'net' || G.war >= 0 ? 0 : +!!from.quick; G.eye = solo ? +!!from.eye : 0; G.me = old && G.eye && Number.isInteger(old.me) && G.st.b[old.me]*G.side > 0 ? old.me : -1; G.seen = old && Array.isArray(old.seen) ? old.seen : []; G.still = old && old.still || 0; eye.k = eye.fall = 0; eye.map = false; eye.gaze = null; cine = null; tagging = null; foeSq = -1; alive.clear(); }
+  { const solo = G.mode === 'bot', from = old || { quick: opt.quick, eye: opt.eye }; G.quick = G.mode === 'net' || G.war >= 0 ? 0 : +!!from.quick; G.eye = solo ? +!!from.eye : 0; G.me = old && G.eye && Number.isInteger(old.me) && G.st.b[old.me]*G.side > 0 ? old.me : -1; G.seen = old && Array.isArray(old.seen) ? old.seen : []; G.still = old && old.still || 0; eye.k = eye.fall = 0; eye.map = false; eye.gaze = null; cine = null; foeSq = -1; alive.clear(); }
   carve(G.st.box); G.load = loads(); G.era = B ? B.era : Forge.level()-1; if (mode === 'net') G.era = 0; G.count0 = G.count0 || 0; dress(B ? B.pal : Art.ERA_PALS[G.era][0]);
   if (scr === 'title') Menu.leave(); $('cut').getAnimations().forEach(a => a.cancel()); if (Duel.state) leave(); game++; for (const v of ['title', 'over', 'solo', 'duo', 'net', 'war', 'brief', 'forge', 'pause', 'promo', 'vs']) $(v).hidden = true; aimer = -1; $('bui').hidden = false; scr = 'board'; sel = -1; busy = false; paused = false; place(); size(); drawPieces(); view.yaw += Math.round(-view.yaw/6.2832)*6.2832; if (B && !old) entrance(); else ready();
 }
@@ -179,45 +179,26 @@ function eyeCam(dt) { // blends from the seat above into the piece, and into clo
     const f = eye.fall; E1.set(m.position.x+Math.sin(eye.yaw)*f*1.05, (m.position.y*.75+h)*(1-f)+.16*f+Math.sin(clock*1.9)*.008, m.position.z+Math.cos(eye.yaw)*f*1.05); EQ.setFromEuler(EE.set(eye.tip*(1-f)+.12*f, eye.yaw, f*1.35+(m.userData.busy ? m.rotation.z*.5 : 0)));
     bcam.position.lerp(E1, k); bcam.quaternion.slerp(EQ, k); bcam.fov = view.fov+(eye.fov-view.fov)*k; bcam.near = k > .5 ? .05 : .5; const o = 1-k; bcam.setViewOffset(W, H, view.ox*o, view.oy*o, W, H);
   } else if (bcam.fov !== view.fov || bcam.near !== .5) { bcam.fov = view.fov; bcam.near = .5; bcam.updateProjectionMatrix(); }
-  if (cine && cine.duel) duelCam(dt); else if (cine) { cine.k = clamp(cine.k+(cine.out ? -dt : dt)*2.6, 0, 1); const c = ease(cine.k), v = cine.v, d = cine.d, sx = -d.z, sz = d.x, side = (sx*Math.sin(view.yaw)+sz*Math.cos(view.yaw)) >= 0 ? 1 : -1, tall = H > W; // a low shot from the side
+  if (cine) { cine.k = clamp(cine.k+(cine.out ? -dt : dt)*2.6, 0, 1); const c = ease(cine.k), v = cine.v, d = cine.d, sx = -d.z, sz = d.x, side = (sx*Math.sin(view.yaw)+sz*Math.cos(view.yaw)) >= 0 ? 1 : -1, tall = H > W; // a low shot from the side
     E2.set(cine.at.x+sx*side*3.5+d.x*1.5, 1.8, cine.at.z+sz*side*3.5+d.z*1.5); LK.set(cine.at.x-d.x*.2, .68, cine.at.z-d.z*.2); bcam.position.lerp(E2, c); LK2.set(MID.x, .1, MID.z).lerp(LK, c); bcam.up.set(0, 1, 0); bcam.lookAt(LK2); if (view.wr) bcam.rotateZ(Math.PI); bcam.fov = view.fov+((tall ? 60 : 38)-view.fov)*c; bcam.setViewOffset(W, H, view.ox*(1-c), view.oy*(1-c), W, H); if (cine.out && !cine.k) { cine = null; bcam.fov = view.fov; bcam.updateProjectionMatrix(); } }
   // your own weapon, in your own hands
   const key = m ? G.me+'.'+G.st.b[G.me]+'.'+G.load[G.side].look[abs(G.st.b[G.me])] : ''; if (on && !eye.fall && !cine) { if (key !== armKey) { if (arm) bcam.remove(arm); armKey = key; const t = m.userData.t; arm = new T.Group(); (t === 5 ? [1, -1] : [1]).forEach(q => { const h = Art.held(t, G.side, Art.mats.view, G.load[G.side].look[t]); const tall = H > W; h.scale.setScalar((t === 4 ? .8 : 1)*(tall ? .67 : .9)); h.position.set(q*(tall ? .26 : .5), tall ? -.56 : -.44, tall ? -1.32 : -1.05); h.rotation.set(.1, q*.13, 0); arm.add(h); }); arm.scale.setScalar(.12); bcam.add(arm); } arm.visible = true; arm.position.set(0, -.012+Math.sin(clock*1.9)*.0012+(m.userData.busy ? Math.sin(clock*15)*.003 : 0), eye.kick*.02); arm.rotation.x = eye.kick*.25; eye.kick = Math.max(0, (eye.kick || 0)-dt*5); } else if (arm) arm.visible = false;
 }
-// The moment before a duel, seen over the attacker's shoulder: attacker close, defender ahead, nobody in the way.
-function duelCam(dt) {
-  const C = cine, a = C.a.position, v = C.v.position, tall = H > W; C.k = clamp(C.k+(C.out ? -dt : dt)*2.2, 0, 1); C.punch = Math.max(0, (C.punch || 0)-dt*2.4); const c = ease(C.k), sep = C.sep = (C.sep ?? 0)+(Math.hypot(v.x-a.x, v.z-a.z)-(C.sep ?? 0))*(C.sep ? Math.min(1, dt*7) : 1), d = C.d, sx = -d.z, sz = d.x, q = C.side;
-  const back = (tall ? 2.35 : 2.5)+sep*.16+a.y*1.5, over = (tall ? 1.15 : 1.9)+Math.max(0, 1.9-sep)*(tall ? 1.15 : .8); E2.set(a.x-d.x*back+sx*q*over, 2.15+sep*.3+Math.max(0, 1.9-sep)*.35, a.z-d.z*back+sz*q*over); LK.set(a.x+d.x*sep*.58, .5, a.z+d.z*sep*.58);
-  bcam.position.lerp(E2, c); LK2.set(MID.x, .1, MID.z).lerp(LK, c); bcam.up.set(0, 1, 0); bcam.lookAt(LK2); if (view.wr) bcam.rotateZ(Math.PI); const j = C.punch*C.punch*.05; bcam.position.x += (Math.random()-.5)*j; bcam.position.y += (Math.random()-.5)*j; bcam.fov = view.fov+((tall ? 60 : 42)-5*C.punch-view.fov)*c; bcam.near = .2; bcam.setViewOffset(W, H, view.ox*(1-c), view.oy*(1-c), W, H);
-  for (const [, m] of meshes) { if (m === C.a || m === C.v || m.userData.mine) continue; const px = m.position.x-E2.x, pz = m.position.z-E2.z, lx = v.x-E2.x, lz = v.z-E2.z, u = clamp((px*lx+pz*lz)/(lx*lx+lz*lz), 0, .97), off = Math.hypot(px-lx*u, pz-lz*u); m.visible = !(c > .35 && (off < .62 || Math.hypot(px, pz) < 1.1)); }
-  if (C.out && !C.k) { endCine(); bcam.fov = view.fov; bcam.near = .5; bcam.updateProjectionMatrix(); }
-}
-function endCine() { cine = null; for (const [, m] of meshes) if (!m.userData.mine && !m.userData.dead) m.visible = true; }
-// Name tags that hang over the two pieces in a fight.
-const tagOf = (el, sq, role, hid) => { const p = G.st.b[sq], t = isBoss(sq) ? War.BOSS[G.war].name : `${ARMY[Math.sign(p)]} ${name(p)}`; el.innerHTML = hid ? `<small>${role}</small><b>Something in the static</b>` : `<small>${role}</small><b>${t}</b>${G.quick ? '' : `<i><u style="width:${life(sq)/full1(sq)*100}%;background:${tint(life(sq)/full1(sq))}"></u></i>`}`; };
-function tags() {
-  const on = tagging && scr === 'board' && $('vs').hidden; if (on) bcam.updateMatrixWorld(true); for (const [el, m] of [[$('tagA'), on && tagging.a], [$('tagV'), on && tagging.v]]) {
-    const show = !!m && !m.userData.dead && !(m.userData.mine && eye.k > .5); if (el.hidden === show) el.hidden = !show; if (!show) continue; LK2.set(m.position.x, m.position.y+Art.H[m.userData.t]*m.userData.s+.2, m.position.z).project(bcam); if (LK2.z > 1) { el.hidden = true; continue; }
-    const w = el.offsetWidth/2, h = el.offsetHeight, x = clamp((LK2.x*.5+.5)*W, w+8, W-w-8), y = clamp((.5-LK2.y*.5)*H, h+76, H-150); el.style.transform = `translate(${x-w}px,${y-h}px)${view.wr ? ' rotate(180deg)' : ''}`; } }
-let tagging = null;
-// Attacker and defender square up on the board. Far apart, the attacker covers half the ground. Close, it steps up.
-async function squareUp(a, v, m, hid) {
+// Before a duel the attacker moves in: halfway if it's far away, a step if it's close.
+async function squareUp(a, v, m) {
   const A = a.position, X = v.position, D = Math.hypot(X.x-A.x, X.z-A.z), d = new T.Vector3(X.x-A.x, 0, X.z-A.z).normalize(), far = D > 1.6, t = a.userData.t, inside = G.eye && eye.k > .4 && (a.userData.mine || v.userData.mine || G.me >= 0);
-  tagging = { a, v }; tagOf($('tagA'), m.from, 'Attacker', veiled(m.from)); tagOf($('tagV'), m.cap, 'Defender', hid); for (const el of [$('tagA'), $('tagV')]) el.firstElementChild.className = el.id === 'tagA' ? 'at' : 'df';
-  mark(plate, K.sel, m.from, .008); mark(plate, K.cap2, m.cap, .008); mark(ringG, K.cap, m.cap, .018).userData.spin = 1; const n = Math.max(1, Math.round(D*2)-1); for (let i = 1; i <= n; i++) { const o = mark(chevG, K.sel, m.from, .02), k = i/(n+1); o.position.x = A.x+(X.x-A.x)*k; o.position.z = A.z+(X.z-A.z)*k; o.rotation.y = Math.atan2(d.x, d.z); o.userData.chev = k; }
-  if (inside) eye.gaze = v.userData.mine ? a : v; else { const sx = -d.z, sz = d.x; cine = { duel: 1, k: 0, a, v, d, side: sx*Math.sin(view.yaw)+sz*Math.cos(view.yaw) >= 0 ? 1 : -1, at: X.clone() }; }
-  v.rotation.order = 'YXZ'; const f0 = v.rotation.y, f1 = f0+turnTo(f0, Math.atan2(-d.x, -d.z)), look = anim(.3, k => { v.rotation.y = f0+(f1-f0)*ease(k); }); aimer = m.from; foeSq = m.cap; await wait0(inside ? 250 : 420);
+  if (inside) eye.gaze = v.userData.mine ? a : v;
+  v.rotation.order = 'YXZ'; const f0 = v.rotation.y, f1 = f0+turnTo(f0, Math.atan2(-d.x, -d.z)), look = anim(.3, k => { v.rotation.y = f0+(f1-f0)*ease(k); }); aimer = m.from; foeSq = m.cap; if (inside) await wait0(250);
   if (t === 2) { // knights are caught in mid-leap
     const x = A.x, z = A.z, r0 = a.rotation.y, r1 = r0+turnTo(r0, Math.atan2(d.x, d.z)), go = far ? .42 : .2; a.rotation.order = 'YXZ'; Snd.jump(); await anim(.5, k => { const e = 1-(1-k)**2; a.position.set(x+(X.x-x)*go*e, e*(far ? .8 : .45), z+(X.z-z)*go*e); a.rotation.set(-.42*e, r0+(r1-r0)*Math.min(1, k*2.5), .06*e); });
   } else if (far) await alive.walk(a, A.x+d.x*D*.5, A.z+d.z*D*.5, { back: false, quick: .9 });
   else { const x = A.x, z = A.z, r0 = a.rotation.y, r1 = r0+turnTo(r0, Math.atan2(d.x, d.z)); a.rotation.order = 'YXZ'; await anim(.16, k => { a.rotation.y = r0+(r1-r0)*k; }); Snd.step(); await anim(.24, k => { a.position.x = x+d.x*.24*ease(k); a.position.z = z+d.z*.24*ease(k); a.position.y = Math.sin(k*Math.PI)*.1; a.rotation.x = .12*k; }); Snd.place(1); alive.dust(a.position.x, a.position.z, 5); }
-  await look; alive.stir(X.x, X.z, .5); if (cine) cine.punch = 1; Snd.ready(); buzz([20, 30, 40]); await wait0(620); hurry = 1;
+  await look; alive.stir(X.x, X.z, .5); Snd.ready(); buzz([20, 30, 40]); await wait0(220); hurry = 1;
 }
 const LK = new T.Vector3(), LK2 = new T.Vector3(); bs.add(bcam);
 // Watch one piece deal with another: from the side, or with your own eyes if you're on the board.
 async function watch(kind, a, v, look, sq) {
-  if (!G.eye || eye.k < .4) { tagging = { a, v }; const q = [...meshes].find(e => e[1] === a)[0], r = [...meshes].find(e => e[1] === v)[0]; tagOf($('tagA'), q, 'Attacker', veiled(q)); tagOf($('tagV'), r, 'Defender', veiled(r)); $('tagA').firstElementChild.className = 'at'; $('tagV').firstElementChild.className = 'df'; wait0(1100).then(() => { tagging = null; }); }
-  const X = v.position, d = new T.Vector3(X.x-a.position.x, 0, X.z-a.position.z).normalize(), mine = G.me >= 0 && G.eye ? meshes.get(G.me) : null, inside = mine && eye.k > .4; $('sayB').textContent = 'Tap to skip';
+    const X = v.position, d = new T.Vector3(X.x-a.position.x, 0, X.z-a.position.z).normalize(), mine = G.me >= 0 && G.eye ? meshes.get(G.me) : null, inside = mine && eye.k > .4; $('sayB').textContent = 'Tap to skip';
   if (inside) eye.gaze = v === mine ? a : v; else cine = { k: 0, at: X.clone(), d, v }; const hit = () => { buzz([30, 30, 50]); if (a === mine) eye.kick = 1; if (cine) cine.hit = 1; };
   if (mine === (kind === 'finish' ? v : a) && inside) { const p = alive[kind](a, v, look, hit), me = mine; await Promise.race([p, new Promise(r => { me.userData.onGone = r; })]); eye.fall = .01; $('hurt').animate([{ opacity: .9 }, { opacity: 0 }], 900); await anim(.6, k => { eye.fall = Math.min(1, k*k*1.15); }); await p; await wait0(500); return; }
   await alive[kind](a, v, look, hit); eye.gaze = null; if (cine) cine.out = 1; hurry = 1;
@@ -267,10 +248,10 @@ async function play(m) {
       if (!G.quick) { const w = q => q === m.cap ? G.worn[m.cap] : G.worn[m.from]; won = Math.random() < clamp(Rules.odds(p, d, w(m.from), w(m.cap)), .06, .94); G.left = clamp((won ? w(m.from) : w(m.cap))+12+Math.random()*48|0, 0, 99); } else G.left = 0;
       await wait(350); if (id !== game) return; await watch(won ? 'finish' : 'answer', a, v, won ? L : LV); if (id !== game) return; G.won[won ? c : -c]++; if (won) a.position.set(at(m.to)[0], 0, at(m.to)[1]);
     } else {
-      await squareUp(a, v, m, hid); if (id !== game) return; tagging = null; won = await fight(m, p, d) === c; if (id !== game) return; aimer = foeSq = -1; marks.clear(); // back to the same shot, to see how it ended
+      await squareUp(a, v, m); if (id !== game) return; won = await fight(m, p, d) === c; if (id !== game) return; aimer = foeSq = -1;
       G.won[won ? c : -c]++; await wait0(320); if (id !== game) return; const D = new T.Vector3(at(m.cap)[0]-a.position.x, 0, at(m.cap)[1]-a.position.z).normalize();
       if (won) { if (G.eye && m.cap === G.me) eye.gaze = a; else eye.gaze = null; v.userData.dead = 1; alive.smash(v, D, 2); await wait0(350); await walkTo(a, m.to); } else { if (G.eye && m.cap === G.me) eye.gaze = a; const z0 = a.position.y; await anim(.14, t => { a.position.y = z0*(1-t); }); a.userData.dead = 1; alive.smash(a, D.negate(), 2.4); buzz(30); await wait0(700); }
-      eye.gaze = null; if (cine) cine.out = 1; if (id !== game) return;
+      eye.gaze = null; if (id !== game) return;
     }
   } else { const r = m.rook && meshes.get(m.rook[0]); if (G.eye && eye.k > .4 && m.from !== G.me) eye.gaze = a; await Promise.all([walkTo(a, m.to), r && wait(160).then(() => walkTo(r, m.rook[1]))]); if (seen || eye.gaze) await wait(180); eye.gaze = null; }
   if (id !== game) return; const youFell = G.eye && G.me >= 0 && (won ? m.cap : d ? m.from : -1) === G.me; if (youFell) G.was = abs(s.b[G.me]);
@@ -440,7 +421,7 @@ const show = id => { $(id).hidden = false; $(id).firstElementChild.scrollTop = 0
 $('openHow').onclick = $('pzHow').onclick = () => show('how'); $('openSet').onclick = $('pzSet').onclick = () => show('set'); $('playBot').onclick = () => show('solo'); $('soloGo').onclick = () => start('bot'); $('playTwo').onclick = () => show('duo'); $('duoGo').onclick = () => start('two'); $('resume').onclick = () => { const g = store.get('game', null); if (g) start(g.mode, g); };
 $('menuBtn').onclick = () => pause(true); $('pzGo').onclick = () => pause(false); $('ovGo').onclick = () => G.mode === 'net' ? online.again() : start(G.mode, null, null, G.war); const quit = () => { game++; if (G && G.mode === 'net') { Net.leave(); online.bar(''); } if (scr === 'duel') fightDone && fightDone(null); fightDone = null; if (Duel.state) leave(); paused = false; busy = false; $('pause').hidden = $('over').hidden = $('promo').hidden = $('vs').hidden = $('bui').hidden = true; title(); }; $('pzQuit').onclick = $('ovQuit').onclick = quit;
 let topPad = 0; const pad = () => { topPad = parseFloat(getComputedStyle(app).getPropertyValue('--st')) || 0; const d = document.createElement('i'); d.style.cssText = 'position:absolute;height:var(--st)'; app.append(d); topPad = d.offsetHeight; d.remove(); }; pad(); addEventListener('resize', pad);
-function title() { scr = 'title'; cine = null; tagging = null; $('tagA').hidden = $('tagV').hidden = true; eye.k = 0; if (arm) arm.visible = false; bcam.near = .5; intro = null; $('intro').hidden = true; $('over').hidden = true; $('title').hidden = false; $('forge').hidden = true; dress(0); Menu.muster(Forge.looks()); $('bui').classList.remove('flip'); view.wr = 0; G = null; refresh(); size(); Menu.enter(0); Logo.enter(); }
+function title() { scr = 'title'; cine = null; eye.k = 0; if (arm) arm.visible = false; bcam.near = .5; intro = null; $('intro').hidden = true; $('over').hidden = true; $('title').hidden = false; $('forge').hidden = true; dress(0); Menu.muster(Forge.looks()); $('bui').classList.remove('flip'); view.wr = 0; G = null; refresh(); size(); Menu.enter(0); Logo.enter(); }
 Menu.oncut = () => { if (scr === 'title') $('cut').animate([{ transform: 'translateX(-130%) skewX(-14deg)' }, { transform: 'translateX(0) skewX(-14deg)', offset: .5 }, { transform: 'translateX(130%) skewX(-14deg)' }], { duration: 340, easing: 'linear' }); };
 
 // ---------- online games
@@ -546,12 +527,12 @@ function step(ms) {
   { view.yaw += (view.want+view.off-view.yaw)*Math.min(1, dt*5); view.roll += (view.wr-view.roll)*Math.min(1, dt*5); }
   if (holder.children[0]) Stage.tick(holder.children[0], clock);
   if (intro) introCam(dt); else { aimCam(view.yaw, view.dist, view.tilt, view.roll); const c = Math.cos(view.roll); bcam.setViewOffset(W, H, view.ox*c, view.oy*c, W, H); eyeCam(dt); }
-  alive.update(dt); tags();
+  alive.update(dt);
   bsky.position.copy(bcam.position); blamp.target.position.copy(MID); blamp.position.copy(MID).addScaledVector(blamp.userData.dir, 22); blamp.target.updateMatrixWorld(); bsky.userData.u.tm.value = clock;
   HB.m.visible = !intro && !cine && !(G && G.quick); HB.update(dt, Math.cos(view.roll) < 0 ? -1 : 1);
   for (const [sq, m] of meshes) if (!m.userData.busy) { const on = sq === sel, y = alive.idle(m, sq, on, clock); m.position.y += ((on ? .28+Math.sin(clock*6)*.05 : y)-m.position.y)*Math.min(1, dt*(on ? 14 : 24)); }
   for (const [sq, m] of meshes) { const r = m.userData.rig, t = m.userData.t, want = sq === sel || sq === aimer || sq === foeSq ? 0 : -Art.REST[t]+Math.sin(clock*1.6+sq)*.035; r.rotation.x += (want-r.rotation.x)*Math.min(1, dt*12); } // picking a piece makes it take aim
-  for (const m of marks.children) { if (m.userData.chev) { const p = (clock*1.8-m.userData.chev*2) % 1; m.scale.setScalar(.85+Math.max(0, 1-Math.abs((p < 0 ? p+1 : p)-.5)*4)*.5); } if (m.userData.pin) { m.position.y = m.userData.pin+Math.sin(clock*5+m.position.x)*.06; m.rotation.y = clock*2; } if (m.userData.spin) m.scale.setScalar(1+Math.sin(clock*7)*.07); if (m.userData.pulse) m.scale.setScalar(.95+Math.sin(clock*9)*.1); }
+  for (const m of marks.children) { if (m.userData.pin) { m.position.y = m.userData.pin+Math.sin(clock*5+m.position.x)*.06; m.rotation.y = clock*2; } if (m.userData.spin) m.scale.setScalar(1+Math.sin(clock*7)*.07); if (m.userData.pulse) m.scale.setScalar(.95+Math.sin(clock*9)*.1); }
   bbits.update(dt); gl.shadowMap.autoUpdate = true; gl.autoClear = true; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); Art.res.value.set(W*PR, H*PR); gl.render(bs, bcam); govern(ms);
 }
 addEventListener('resize', () => size()); title(); requestAnimationFrame(frame);
