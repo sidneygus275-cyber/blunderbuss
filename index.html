@@ -169,7 +169,7 @@ input[type=text]{font:700 17px "Zen Kaku Gothic New",system-ui,sans-serif;width:
     <button class="hot" id="netHost">Start a new game</button>
     <div class="joinrow"><input type="text" id="code" maxlength="4" placeholder="Code" aria-label="Game code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="netJoin">Join</button></div>
     <button id="netBack" hidden></button></div>
-  <div id="netWait" hidden style="display:grid;gap:12px"><div id="big"></div><p>Your friend opens this same game while signed in to Claude, taps Play online, and picks your game or types this code.</p><claude-share><button class="wide">Share the game with your friend</button></claude-share></div>
+  <div id="netWait" hidden style="display:grid;gap:12px"><div id="big"></div><p id="netHow">Your friend opens this same game while signed in to Claude, taps Play online, and picks your game or types this code.</p><claude-share><button class="wide">Share the game with your friend</button></claude-share></div>
   <button id="netClose">Back</button></div></div>
 
 <div class="veil" id="pause" hidden><div class="card" role="dialog" aria-label="Paused"><h2>Paused</h2><button class="go" id="pzGo">Back to the game</button><button id="pzSet">Settings</button><button id="pzHow">How to play</button><button id="pzQuit">Quit to title</button><p id="pzNote" style="font-size:15px"></p></div></div>
@@ -187,6 +187,7 @@ input[type=text]{font:700 17px "Zen Kaku Gothic New",system-ui,sans-serif;width:
 <script src="armory.js"></script>
 <script src="progress.js"></script>
 <script src="duel.js"></script>
+<script src="direct.js"></script>
 <script src="net.js"></script>
 <script src="menu.js"></script>
 <script src="forge.js"></script>

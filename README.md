@@ -26,7 +26,11 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Three.js and the fonts load from a CDN, so you need to be online.
 
-Online play uses the `room` connection that claude.ai gives a page, so it only works in the version hosted there. Everything else works anywhere.
+## Online play
+
+The version hosted on claude.ai uses the connection that site provides. Everywhere else, including the Android app, the two players connect straight to each other over WebRTC. PeerJS's free public server introduces them. The two kinds of game can't join each other.
+
+Players in a direct game can see each other's IP address, as in any peer-to-peer game.
 
 ## Controls
 
@@ -49,7 +53,8 @@ Online play uses the `room` connection that claude.ai gives a page, so it only w
 | `armory.js` | Every weapon and suit of armor, for all five Marks |
 | `progress.js` | Story, campaign, scrap and upgrades |
 | `duel.js` | The shooter: arenas, weapons, bots, online duels |
-| `net.js` | Connects two players |
+| `net.js` | Keeps two players' games in step |
+| `direct.js` | Phone-to-phone connection for the app |
 | `menu.js` | The slow-motion battle behind the title |
 | `forge.js` | The Forge's 3D stage |
 | `game.js` | Screens, board, controls, sound and the main loop |
@@ -58,9 +63,9 @@ All models, sounds and effects are made in code. There are no image, audio or mo
 
 ## Android app
 
-`android/` wraps the game in a small full-screen app that works offline. `android/build.sh` lists the tools it needs and builds a signed APK with your own key. Online play isn't in the app, because it needs the connection claude.ai provides.
+`android/` wraps the game in a small full-screen app that works offline, with online play when you have a connection. `android/build.sh` lists the tools it needs and builds a signed APK with your own key.
 
-The app bundles Three.js (MIT) and the fonts Dela Gothic One and Zen Kaku Gothic New (SIL Open Font License). Their licenses are in `android/licenses/`.
+The app bundles Three.js and PeerJS (both MIT) and the fonts Dela Gothic One and Zen Kaku Gothic New (SIL Open Font License). Their licenses are in `android/licenses/`.
 
 ## Tests
 

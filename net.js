@@ -4,7 +4,7 @@ const Net = (() => {
   let room = null, tried = null, mine = null, lob = null, off = [], friend = null, role = '', data = {}, gone = 0, wait = 0, cb = { friend() {}, lobby() {}, lost() {}, full() {} };
   const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 14);
   const open = () => tried || (tried = (async () => {
-    try { if (!window.claude || !window.claude.use) return 'none'; room = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 25000))]); } catch { room = null; }
+    try { if (!window.claude || !window.claude.use) room = await Direct.open(); else room = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 25000))]); } catch { room = null; }
     if (!room) { tried = null; return 'none'; }
     lob = room.onPeers(() => cb.lobby(games()), () => { room = null; tried = null; cb.lobby([]); });
     return 'ok';
@@ -23,11 +23,11 @@ const Net = (() => {
     } else if (friend && !friend.away) { friend.away = true; gone = performance.now(); if (role === 'h') set({ with: null }); cb.lost(friend); }
   }
   async function enter(code, r, name, extra) {
-    await leave(); if (await open() !== 'ok') throw new Error('none'); role = r; mine = await room.join('bb-'+code); data = {};
+    await leave(); if (await open() !== 'ok') throw new Error('none'); role = r; mine = await room.join('bb-'+code, r === 'h'); data = {};
     set({ role: r, name: clean(name), ...extra }); off.push(mine.onPeers(look, () => { if (friend) { friend.away = true; cb.lost(friend); } }));
     if (r === 'h') room.presence({ open: { code, name: clean(name) } }).catch(() => {}); return mine;
   }
   const set = patch => { if (!mine) return; Object.assign(data, patch); mine.presence(patch).catch(() => {}); };
   async function leave() { clearTimeout(wait); wait = 0; off.forEach(f => f()); off = []; const m = mine; mine = null; friend = null; role = ''; if (room) room.presence({ open: null }).catch(() => {}); if (m) await m.leave().catch(() => {}); }
-  return { open, enter, leave, set, games, clean, get friend() { return friend; }, get me() { return self(); }, get host() { return role === 'h'; }, get live() { return !!mine; }, get data() { return data; }, on: o => Object.assign(cb, o), code: () => Array.from({ length: 4 }, () => 'bcdfghjkmnprstvwxz'[Math.random()*18|0]).join('') };
+  return { open, enter, get direct() { return !!room && !!room.direct; }, leave, set, games, clean, get friend() { return friend; }, get me() { return self(); }, get host() { return role === 'h'; }, get live() { return !!mine; }, get data() { return data; }, on: o => Object.assign(cb, o), code: () => Array.from({ length: 4 }, () => 'bcdfghjkmnprstvwxz'[Math.random()*18|0]).join('') };
 })();

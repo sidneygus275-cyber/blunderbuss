@@ -293,11 +293,12 @@ const online = {
   async sheet() {
     show('net'); $('netPick').hidden = false; $('netWait').hidden = true; $('nick').value = opt.nick; this.msg('Connecting'); $('netHost').disabled = $('netJoin').disabled = true; this.list([]);
     const old = store.get('net', null); $('netBack').hidden = !old; if (old) $('netBack').textContent = `Rejoin game ${old.code.toUpperCase()}`;
-    const r = await Net.open(); if ($('net').hidden) return; if (r !== 'ok') { this.msg("Can't connect. Online play needs this page opened on claude.ai or in the Claude app, signed in."); return; }
+    const r = await Net.open(); if ($('net').hidden) return; if (r !== 'ok') { this.msg(window.claude ? "Can't connect. Online play needs this page opened on claude.ai or in the Claude app, signed in." : "Can't connect. Check your internet and try again."); return; }
+    if (Net.direct) { $('netHow').textContent = 'Your friend opens Blunderbuss in the app, taps Play online and types this code. The two phones then connect straight to each other.'; document.querySelector('claude-share').hidden = true; }
     this.msg(''); $('netHost').disabled = $('netJoin').disabled = false; this.list(Net.games());
   },
   list(g) { const el = $('open'); el.textContent = ''; const old = store.get('net', null); for (const x of g.slice(0, 4)) { const b = document.createElement('button'); b.className = 'hot'; b.textContent = `Join ${x.name}'s game (${x.code.toUpperCase()})`; b.onclick = () => this.join(x.code, old && old.code === x.code && !old.host ? old : null); el.append(b); } },
-  why(e) { return e && e.code === 'not_permitted' ? "Your account isn't allowed to join online games here. Ask the owner to share the game with you directly." : e && e.code === 'limit_reached' ? 'Too many games are open right now. Try again in a minute.' : "Couldn't connect. Check your internet and try again."; },
+  why(e) { return e && e.code === 'taken' ? 'That game code is busy. Try again in a moment.' : e && e.code === 'not_permitted' ? "Your account isn't allowed to join online games here. Ask the owner to share the game with you directly." : e && e.code === 'limit_reached' ? 'Too many games are open right now. Try again in a minute.' : "Couldn't connect. Check your internet and try again."; },
   keep() { opt.nick = Net.clean($('nick').value); saveOpt(); },
   async host(old) {
     this.keep(); Snd.on(); this.code = old ? old.code : Net.code(); this.mode = 'host'; this.old = old ? old.g : null; this.msg('Opening your game');
@@ -307,7 +308,7 @@ const online = {
   async join(code, old) {
     this.keep(); Snd.on(); code = String(code).toLowerCase().trim(); if (!/^[a-z]{4}$/.test(code)) { this.msg('Codes are four letters.'); return; } this.code = code; this.mode = 'join'; this.old = old ? old.g : null; this.msg('Looking for the game');
     try { await Net.enter(code, 'g', opt.nick, { look: Forge.marks(), sn: this.old }); } catch (e) { this.msg(this.why(e)); return; }
-    setTimeout(() => { if (Net.live && !Net.friend && scr === 'title' && this.code === code) this.msg("Nobody is in that game yet. Check the code, or wait here for them."); }, 5000);
+    setTimeout(() => { if (Net.live && !Net.friend && scr === 'title' && this.code === code) this.msg(Net.direct ? "Can't reach that game yet. Check the code and keep both games open. If it never connects, one of you can switch between Wi-Fi and mobile data." : "Nobody is in that game yet. Check the code, or wait here for them."); }, Net.direct ? 9000 : 5000);
   },
   gid: () => Math.random().toString(36).slice(2, 8),
   // The newest board wins, so whoever missed something catches up.
@@ -362,7 +363,6 @@ function back() {
   if (!$('promo').hidden || !$('vs').hidden) return true; if (!$('over').hidden) { quit(); return true; }
   if (scr === 'forge') { title(); return true; } if (scr === 'title') return false; if (!$('pause').hidden) { paused = false; $('pause').hidden = true; } else pause(true); return true;
 }
-if (APP) { $('playNet').hidden = true; } // online needs the connection claude.ai provides
 
 // ---------- frame loop
 let prev = 0;

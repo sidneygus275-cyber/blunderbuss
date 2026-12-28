@@ -17,7 +17,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Shows the game full screen from files inside the app. It never touches the network. */
+/** Shows the game full screen from files inside the app. The network is only used for online play, phone to phone. */
 public class MainActivity extends Activity {
     // A reserved address: nothing is fetched from it, it only gives the page a stable home for its saves.
     private static final String HOST = "appassets.androidplatform.net";
@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
         s.setSupportZoom(false);
-        s.setUserAgentString(s.getUserAgentString() + " BlunderbussApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " BlunderbussApp/1.1");
         web.setWebViewClient(new Files());
         setContentView(web);
         hideBars();
