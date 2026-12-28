@@ -164,7 +164,7 @@ const Art = (() => {
         list.forEach((b, i) => { const k = 1 - b.t/b.life, s = b.look ? k : Math.min(1, k*2.5); o.position.set(b.x, b.y, b.z); if (b.look) o.lookAt(b.look); else o.rotation.set(b.rx, b.rx*.7+b.ry, 0); o.scale.set(b.sx*s, b.sy*s, b.look ? b.sz : b.sz*s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.set(b.c)); });
         m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
       },
-      clear() { list.length = 0; m.count = 0; }
+      clear() { list.length = 0; m.count = 0; }, list: () => list
     };
   };
   // Halftone puffs and shells: a mesh whose dots shrink away as uK goes 0 to 1.
