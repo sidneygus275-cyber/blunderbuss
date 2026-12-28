@@ -43,9 +43,9 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 |---|---|---|
 | Move | Left thumb | WASD |
 | Aim | Right thumb | Mouse |
-| Fire | Automatic when lined up, or the red button | Click |
+| Fire | Automatic when lined up. Turn auto-fire off for a red fire button | Click |
 | Aim down sights | Target button | Right click |
-| Jump | Arrow button | Space |
+| Dash | Double arrow button | Space |
 | Trick | Piece button | E or Shift |
 | Reload | Circle button | R |
 

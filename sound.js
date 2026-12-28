@@ -45,7 +45,6 @@ const Snd = (() => {
   const R = { // name: [loudness, how many versions, recipe]
     step: [.13, 4, n => mix(.09, [tok(250+28*n, .06, .5), .7], [filt(nz(.05, dec(.012)), 700, 1), .6])],
     jump: [.3, 2, n => mix(.26, [whistle(420+40*n, 1150, .15, 0, .8), .6], [boing(170, .24, .6), .6])],
-    pad: [.62, 1, () => mix(.95, [boing(118, .9, 1.3), 1], [whistle(300, 1700, .42, .01, .7), .45])],
     reload: [.42, 1, () => mix(.5, ...[0, .05, .1, .15].map((a, i) => [tok(1500+180*i, .05, .4), .5, a]), [tok(520, .1), 1, .25], [tok(760, .1), .9, .34], [filt(nz(.05, dec(.014)), 2600, 1.5), .8, .25])],
     ready: [.34, 1, () => mix(.4, [tok(640, .07), 1], [bell(2100, .32), .45, .05])],
     hit: [.42, 3, n => mix(.13, [tok(780+60*n, .12), 1], [filt(nz(.03, dec(.008)), 1500, 1), .7])], // coconut
@@ -111,12 +110,12 @@ const Snd = (() => {
   const yelp = (k, t, vol = 1, gap = 420, at = 0) => { const n = now(); if (n < (yelpT[t] || 0)) return; yelpT[t] = n+gap; play(k+t, vol, 1, at, .07); };
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend().catch(() => {}) : ac.resume().catch(() => {}); });
   return { on, bake, names: () => Object.keys(R).concat('duel', 'title'), versions: k => R[k] ? R[k][1] : 1,
-    load(o) { opt = o; prep('tap', 'place', 'hop', 'wipe', 'title', 'sting', 'bell', 'step', 'hit', 'head', 'slap', 'jump', 'reload', 'ready', 'boom', 'smash', 'scrap', 'duel', 'down', 'tada', 'wah', 'clang', 'pad', 'block', 'heal'); },
+    load(o) { opt = o; prep('tap', 'place', 'hop', 'wipe', 'title', 'sting', 'bell', 'step', 'hit', 'head', 'slap', 'jump', 'reload', 'ready', 'boom', 'smash', 'scrap', 'duel', 'down', 'tada', 'wah', 'clang', 'block', 'heal'); },
     cast(...fs) { fs.forEach(f => prep('g'+f.t+dig(f.look), 'a'+f.t, 'ow'+f.t, 'go'+f.t, 'ha'+f.t, 'no'+f.t)); },
     shot(t, v = 1, look = 1) { play('g'+t+dig(look), v, 1, 0, .045); },
     hit(head, foe) { const n = now(); run = n-hitT < 900 ? min(run+1, 7) : 0; hitT = n; play(head ? 'head' : 'hit', 1, 2**(CLIMB[run]/12), 0, .01); if (foe) yelp('ow', foe, .6, 700); }, // hits in a row climb a scale
     hurt(t) { play('slap'); if (t) yelp('ow', t, 1); }, block() { play('block'); }, boom(v = 1) { play('boom', v, 1, 0, .1); }, smash() { play('smash'); play('down', .3, 1.4); },
-    step() { play('step', 1, 1, 0, .1); }, jump() { play('jump'); }, pad() { play('pad'); }, reload() { play('reload'); }, ready() { play('ready'); }, abil(t, v = 1) { play('a'+t, v); yelp('go', t, .8*v); }, heal() { play('heal'); }, crown() { play('crown'); }, tide() { play('bubble'); }, pot() { play('tap', 1.4, .6); play('ready', .8, 1.3, .06); },
+    step() { play('step', 1, 1, 0, .1); }, jump() { play('jump'); }, dash() { play('wipe', 1.6, 1.3); play('step', 1.4, .8); }, reload() { play('reload'); }, ready() { play('ready'); }, abil(t, v = 1) { play('a'+t, v); yelp('go', t, .8*v); }, heal() { play('heal'); }, crown() { play('crown'); }, tide() { play('bubble'); }, pot() { play('tap', 1.4, .6); play('ready', .8, 1.3, .06); },
     clang() { play('clang', 1, 1, 0, .02); }, tap(up = 0) { const n = now(); if (n-tapT < 60) return; tapT = n; play('tap', 1, 1+up*.07); }, place(big) { play('place', 1, big ? .8 : 1); }, hop() { play('hop'); }, scrap() { play('scrap'); }, wipe() { play('wipe'); }, sting() { play('sting', 1, 1, 0, 0); }, bell() { play('bell', 1, 1, 0, 0); },
     kill(w, l) { play('no'+l, .9); play('down', .8, 1, .12); play('tada', 1, 1, .95, 0); play('ha'+w, .9, 1, 1.75); }, fall(w, l) { play('no'+l); play('down', .7, .8, .12); play('wah', 1, 1, .95, 0); play('ha'+w, .5, 1, 1.9); },
     grind() { play('step', 1.5, .55, 0, .12); },

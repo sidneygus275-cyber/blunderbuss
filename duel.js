@@ -7,7 +7,7 @@ const Duel = (() => {
   // dmg per hit, gap between shots, range where damage starts falling, and so on. Tune balance here.
   const KIT = [null,
     { hp: 100, spd: 7.6, gun: 'Pocket pistol', dmg: 17, gap: .17, mag: 12, rel: 1, spread: .012, near: 16, far: 34, kick: .012, abil: 'Sidestep', cd: 3.5, info: 'Small target, quick dodge', like: 9 },
-    { hp: 120, spd: 7.3, gun: 'Double barrel', dmg: 7, pel: 9, gap: .72, mag: 6, rel: 1.4, spread: .062, near: 7, far: 18, kick: .05, abil: 'L-leap', cd: 4.5, info: 'Leaps in, brutal up close', like: 5 },
+    { hp: 120, spd: 7.3, gun: 'Double barrel', dmg: 7, pel: 9, gap: .72, mag: 6, rel: 1.4, spread: .062, near: 7, far: 18, kick: .05, abil: 'L-charge', cd: 4.5, info: 'Charges in, brutal up close', like: 5 },
     { hp: 110, spd: 7, gun: 'Long diagonal', dmg: 58, gap: 1.05, mag: 4, rel: 1.6, spread: .003, near: 60, far: 90, kick: .06, abil: 'Vanish', cd: 9, info: 'One heavy shot, turns invisible', like: 14 },
     { hp: 170, spd: 5.9, gun: 'Tower mortar', dmg: 72, gap: .9, mag: 4, rel: 1.5, spread: .006, rocket: 26, near: 60, far: 90, kick: .05, abil: 'Castle', cd: 9, info: 'Rockets and an instant wall', like: 10 },
     { hp: 160, spd: 7.1, gun: 'Crown repeater', dmg: 10, gap: .08, mag: 38, rel: 1.4, spread: .024, near: 14, far: 34, kick: .007, abil: 'Nova', cd: 8, info: 'Bullet hose, blades in every direction', like: 8 },
@@ -17,10 +17,10 @@ const Duel = (() => {
   // Layouts list one half; the other half is the same thing turned half way round, so both sides are equal.
   // [x, z, width, depth, height] is a block, [x, z, radius, height] a column. Edges sit on whole metres for the bots.
   const MAPS = [
-    { name: 'The Dais', boxes: [[0,0,10,6,.5],[0,0,6,4,1],[-7,8,4,1,1.2],[8,6,2,2,3],[-10,1,1,6,2.4]], cols: [[5,3.5,.7,5],[-5,3.5,.7,5]], pads: [[11,0]] },
-    { name: 'Twin Towers', boxes: [[9,6,6,6,2],[5.5,6,1,4,1.5],[4.5,6,1,4,1],[3.5,6,1,4,.5],[-6,9,5,1,1.2],[-3,3,2,2,2.4],[-10,3,1,5,2.4]], cols: [[0,0,1.1,4]], pads: [[-12,10]] },
-    { name: 'Fallen Grove', boxes: [[-8,8,4,1,1.2],[7,9,1,4,1.2],[1,5,4,1,1.2],[11,3,3,1,2.4]], cols: [[-4,4,.8,5],[4,2,.8,5],[-10,3,.8,5],[8,6,.8,5],[0,0,1,2.2],[-1,9,.7,1.4]], pads: [[-12,0]] },
-    { name: 'The Spine', boxes: [[0,0,12,2,2],[-6.5,0,1,2,1.5],[-7.5,0,1,2,1],[-8.5,0,1,2,.5],[-4,6,2,2,2.4],[5,7,5,1,1.2],[11,5,1,5,2.4],[-10,9,1,4,1.2]], cols: [[1,4,.7,5]], pads: [[12,0]] }
+    { name: 'The Dais', boxes: [[0,0,10,6,.5],[0,0,6,4,1],[-7,8,4,1,1.2],[8,6,2,2,3],[-10,1,1,6,2.4]], cols: [[5,3.5,.7,5],[-5,3.5,.7,5]] },
+    { name: 'Twin Towers', boxes: [[9,6,6,6,2],[5.5,6,1,4,1.5],[4.5,6,1,4,1],[3.5,6,1,4,.5],[-6,9,5,1,1.2],[-3,3,2,2,2.4],[-10,3,1,5,2.4]], cols: [[0,0,1.1,4]] },
+    { name: 'Fallen Grove', boxes: [[-8,8,4,1,1.2],[7,9,1,4,1.2],[1,5,4,1,1.2],[11,3,3,1,2.4]], cols: [[-4,4,.8,5],[4,2,.8,5],[-10,3,.8,5],[8,6,.8,5],[0,0,1,2.2],[-1,9,.7,1.4]] },
+    { name: 'The Spine', boxes: [[0,0,12,2,2],[-6.5,0,1,2,1.5],[-7.5,0,1,2,1],[-8.5,0,1,2,.5],[-4,6,2,2,2.4],[5,7,5,1,1.2],[11,5,1,5,2.4],[-10,9,1,4,1.2]], cols: [[1,4,.7,5]] }
   ];
 
   const scene = new T.Scene(), sky = Art.sky(), sun = Art.lamp(scene, 23, 1536), bits = Art.bits(scene);
@@ -46,16 +46,14 @@ const Duel = (() => {
 
   function buildMap(map, era) {
     const wallM = WALL[era], sides = era > 1 ? 6 : 20, light = []; // later eras have six-sided pillars with light in them
-    disposeGroup(root); D.solids = []; D.pads = [];
+    disposeGroup(root); D.solids = [];
     const parts = [];
     const both = (a, f) => { f(...a); const n = a.slice(); n[0] = -n[0]; n[1] = -n[1]; if (a[0] || a[1]) f(...n); };
     for (const b of map.boxes) both(b, (x, z, w, d, h) => { D.solids.push({ x0: x-w/2, x1: x+w/2, z0: z-d/2, z1: z+d/2, y1: h }); parts.push(Art.box(w, h, d, x, h/2, z)); if (era > 2 && h > 1) light.push(Art.box(w+.04, .06, d+.04, x, h-.12, z)); });
     for (const c of map.cols) both(c, (x, z, r, h) => { D.solids.push({ cx: x, cz: z, r, x0: x-r, x1: x+r, z0: z-r, z1: z+r, y1: h }); parts.push(Art.cyl(r, r, h, x, h/2, z, 0, 0, sides), Art.cyl(r*1.25, r*1.25, .3, x, .15, z, 0, 0, sides), Art.cyl(r*1.25, r*1.1, .3, x, h-.13, z, 0, 0, sides)); if (era > 1) for (const q of era > 2 ? [.3, .5, .7] : [.5]) light.push(Art.cyl(r*1.04, r*1.04, .1, x, h*q, z, 0, 0, sides)); });
     for (const [x, z, w, d] of [[0, S+.25, S*2+1, .5], [0, -S-.25, S*2+1, .5], [S+.25, 0, .5, S*2], [-S-.25, 0, .5, S*2]]) parts.push(Art.box(w, .9, d, x, .25, z));
     const g = Art.merge(parts), m = new T.Mesh(g, wallM), l = new T.Mesh(g, M.line); m.castShadow = m.receiveShadow = true; m.userData.own = 1; root.add(m, l);
-    const pg = [];
-    for (const p of map.pads) both(p, (x, z) => { D.pads.push([x, z]); pg.push(Art.cyl(1, 1.15, .14, x, .07, z, 0, 0, 24), Art.cyl(.6, .6, .1, x, .16, z, 0, 0, 4)); });
-    pg.push(...light); const q = Art.merge(pg), pm = new T.Mesh(q, M.acc); pm.receiveShadow = true; pm.userData.own = 1; root.add(pm, new T.Mesh(q, M.line));
+    if (light.length) { const q = Art.merge(light), pm = new T.Mesh(q, M.acc); pm.receiveShadow = true; pm.userData.own = 1; root.add(pm, new T.Mesh(q, M.line)); }
     grid();
   }
   // Height of every square metre, so bots can walk round things and up stairs.
@@ -103,18 +101,19 @@ const Duel = (() => {
   const sees = (a, b) => { const o = eye(a); for (const k of [.8, .35]) { const p = V(b.pos.x, b.pos.y+b.h*k, b.pos.z).sub(o), l = p.length(); if (ray(o, p.divideScalar(l), l) >= l-.05) return true; } return false; };
 
   // Attacking pays: the defender is caught reloading, and everything the attacker lands hits harder.
+  const DASH = { speed: 17, time: .15, wait: 2.5 };
   const EDGE = { dmg: 1.2, caught: 1.4 };
   function fighter(p, z, attacker, wait) {
     const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), max = Math.round((k.hp + p.stars*10)*(p.tough || 1)), hp = Math.max(1, Math.round(max*(1-(p.worn || 0)/100))), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
     // The queen carries a gun in each hand; everyone else has one.
     const view = new T.Group(), flash = new T.Mesh(starG, flashM), arms = [1, -1].slice(0, p.t === 5 ? 2 : 1).map(side => { const g = Art.held(p.t, p.c, Art.mats.view, look1); g.userData.side = side; view.add(g); return g; }); view.add(flash); flash.visible = false; vm.add(view);
-    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: attacker && !p.green ? k.mag : 0, cool: .3, rel: attacker && !p.green ? 0 : wait+EDGE.caught, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
-      in: { mx: 0, my: 0, dy: 0, dp: 0, fire: false, jump: false, abil: false, aim: false, reload: false }, brain: { t: 0, see: 0, ex: 0, ey: 0, tx: 0, ty: 0, side: 1, sw: 0, burst: 0, path: null, last: null } };
+    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: attacker && !p.green ? k.mag : 0, cool: .3, rel: attacker && !p.green ? 0 : wait+EDGE.caught, cd: 0, dash: 0, vanish: 0, shield: 0, rush: 0, rushCd: 0, charge: null, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
+      in: { mx: 0, my: 0, dy: 0, dp: 0, fire: false, dash: false, abil: false, aim: false, reload: false }, brain: { t: 0, see: 0, ex: 0, ey: 0, tx: 0, ty: 0, side: 1, sw: 0, burst: 0, path: null, last: null } };
   }
 
   function begin(cfg) {
     end(); fx = cfg.fx; pal = Art.setPal(cfg.pal);
-    D = { cfg, t: 0, over: false, scale: 1, solids: [], pads: [], walls: [], shots: [], shake: {}, radius: 23, potT: 8, freeze: cfg.freeze ?? 0 };
+    D = { cfg, t: 0, over: false, scale: 1, solids: [], walls: [], shots: [], shake: {}, radius: 23, potT: 8, freeze: cfg.freeze ?? 0 };
     for (const [m, a, b] of [[M.floor, pal.a, pal.b], [M.board, pal.a, pal.b], [M.block, pal.block, pal.block], [M.acc, pal.acc, pal.acc]]) { const u = m.userData.u; u.uLit.value.set(a); u.uLit2.value.set(b); u.uShade.value.set(pal.shade); }
     const era = D.era = Math.max(0, Art.ERA_PALS.findIndex(e => e.includes(cfg.pal))); for (const m of [WALL[2], WALL[3], WALL[4]]) { const u = m.userData.u; u.uLit.value.set(pal.block); u.uShade.value.set(pal.shade); u.uGlow.value.set(pal.glow || pal.acc); } M.acc.userData.u.uMin.value = era > 2 ? 1 : 0;
     sky.userData.set(pal); buildMap(MAPS[cfg.map], era);
@@ -172,11 +171,11 @@ const Duel = (() => {
   }
   function happen(f, [k, a, b, c, d, e, g]) {
     const me = f.foe;
-    if (k === 'h' && !me.down) { me.vel.add(V(clamp(c, -12, 12), clamp(d, -12, 12), clamp(e, -12, 12))); if (d > 0) me.ground = false; hurt(me, clamp(a, 1, 160), f, { head: !!b, from: f.pos, net: true }); }
+    if (k === 'h' && !me.down) { me.vel.add(V(clamp(c, -12, 12), 0, clamp(e, -12, 12))); hurt(me, clamp(a, 1, 160), f, { head: !!b, from: f.pos, net: true }); }
     else if (k === 's') { f.kick = 1; f.shotN++; fx('shot', f); const o = eye(f), m = o.clone().addScaledVector(look(a, b), .8); m.y -= .2; for (let i = 0; i < (f.k.pel || 1); i++) { const q = f.k.pel ? f.k.spread : f.k.spread*.6, dir = look(a+rnd(q, -q), b+rnd(q, -q)), w = ray(o, dir, 80), h = me.dead ? null : hitBody(o, dir, me), t = h && h.t < w ? h.t : w, p = o.clone().addScaledVector(dir, t); trail(f, m, p, false); if (t < 79) bits.burst(p, [pal.block, pal.shade], 2, 3, .09, 12, .4); } }
     else if (k === 'r') { f.kick = 1; fx('shot', f); rocket(V(a, b, c), V(d, e, g), f); }
     else if (k === 'a') { fx('abil', f); if (f.t === 1 || f.t === 3) bits.burst(V(f.pos.x, f.pos.y+.8, f.pos.z), [pal.acc, Art.BONE], 14, 4, .18, 3, .5); if (f.t === 4) wall(clamp(a, -S, S), clamp(b, -S, S), c > 2 ? 5 : 1, c > 2 ? 1 : 5, clamp(d, 1, 8)); if (f.t === 5) nova(f, a, b); if (f.t === 6) boom(V(f.pos.x, f.pos.y+1, f.pos.z), 2, '#ffe14a'); }
-    else if (k === 'u' && !me.down) { me.vel.add(V(clamp(a, -14, 14), clamp(b, 0, 8), clamp(c, -14, 14))); me.ground = false; }
+    else if (k === 'u' && !me.down) { me.vel.add(V(clamp(a, -14, 14), 0, clamp(c, -14, 14))); }
     else if (k === 'p') { pot.visible = false; D.potT = 14; fx('heal', f); }
   }
   function ghost(f, dt) { // draw them a tenth of a second in the past, sliding smoothly between updates
@@ -220,7 +219,7 @@ const Duel = (() => {
       if (f.dead) continue;
       const c = V(f.pos.x, f.pos.y+f.h*.5, f.pos.z), d = c.clone().sub(s.p), l = Math.max(0, d.length()-R); if (l > s.blast) continue;
       const o = s.p.clone().addScaledVector(d.clone().normalize(), .05); if (l > .6 && ray(o, d.clone().normalize(), l) < l-.3) continue;
-      if (D.net && s.by.remote) continue; const k = 1-l/s.blast*.7; d.normalize(); f.vel.addScaledVector(d, 7*k); f.vel.y += 3*k; if (f.vel.y > 0) f.ground = false;
+      if (D.net && s.by.remote) continue; const k = 1-l/s.blast*.7; d.normalize(); d.y = 0; f.vel.addScaledVector(d, 8*k); // blasts shove, they never lift
       hurt(f, s.dmg*k*(f === s.by ? .35 : 1), s.by, { from: s.p, push: [d.x*7*k, d.y*7*k+3*k, d.z*7*k] });
     }
   }
@@ -228,7 +227,7 @@ const Duel = (() => {
     if (f.cd > 0) return; let say = [];
     f.cd = f.k.cd; const fw = look(f.yaw, 0), rt = V(Math.cos(f.yaw), 0, -Math.sin(f.yaw)); fx('abil', f);
     if (f.t === 1) { const d = fw.clone().multiplyScalar(-f.in.my).addScaledVector(rt, f.in.mx); if (d.length() < .2) d.copy(rt).multiplyScalar(Math.random() < .5 ? 1 : -1); f.vel.copy(d.normalize().multiplyScalar(21)); f.dash = .2; f.stepT = D.t; if (f.mk > 2) { f.mag = f.k.mag; f.rel = 0; } bits.burst(V(f.pos.x, .4+f.pos.y, f.pos.z), Art.BONE, 8, 3, .15, 5, .4); }
-    if (f.t === 2) { f.vel.copy(fw.multiplyScalar(14)); f.vel.y = 9; f.ground = false; f.leap = 1; }
+    if (f.t === 2) { const e = V(f.foe.pos.x-f.pos.x, 0, f.foe.pos.z-f.pos.z), sd = Math.sign(e.dot(rt)) || 1; if (f.mk > 2) f.cd *= .7; f.charge = { t: 0, a: fw.clone(), b: rt.clone().multiplyScalar(sd) }; } // the long way first, then the sideways step
     if (f.t === 3) { f.vanish = 3; if (f.mk > 4) f.hp = Math.min(f.max, f.hp+25); bits.burst(V(f.pos.x, f.pos.y+1, f.pos.z), [pal.acc, Art.BONE], 18, 4, .2, 3, .6); }
     if (f.t === 4) {
       const ax = Math.abs(fw.x) > Math.abs(fw.z), w = ax ? 1 : 5, d = ax ? 5 : 1, x = clamp(f.pos.x+fw.x*2.6, -S+w/2, S-w/2), z = clamp(f.pos.z+fw.z*2.6, -S+d/2, S-d/2), h = f.pos.y+2.5, s = { x0: x-w/2, x1: x+w/2, z0: z-d/2, z1: z+d/2 };
@@ -236,7 +235,7 @@ const Duel = (() => {
       wall(x, z, w, d, h, f.mk > 4 ? 12 : 6); if (f.mk > 4) f.hp = Math.min(f.max, f.hp+25); say = [r2(x), r2(z), w, r2(h)];
     }
     if (f.t === 5) { if (f.mk > 4) { f.mag = f.k.mag; f.rel = 0; } nova(f, f.yaw, f.pitch); say = [r2(f.yaw), r2(f.pitch)]; }
-    if (f.t === 6) { f.shield = 1.4; f.hp = Math.min(f.max, f.hp+16); if (f.mk > 2 && !f.foe.dead) { const e = f.foe, v = V(e.pos.x-f.pos.x, 0, e.pos.z-f.pos.z), l = v.length(); if (l < 9) { v.normalize().multiplyScalar(13); if (e.remote) tell('u', r2(v.x), 5, r2(v.z)); else { e.vel.add(v); e.vel.y = 5; e.ground = false; } } } boom(V(f.pos.x, f.pos.y+1, f.pos.z), 2, '#ffe14a'); }
+    if (f.t === 6) { f.shield = 1.4; f.hp = Math.min(f.max, f.hp+16); if (f.mk > 2 && !f.foe.dead) { const e = f.foe, v = V(e.pos.x-f.pos.x, 0, e.pos.z-f.pos.z), l = v.length(); if (l < 9) { v.normalize().multiplyScalar(13); if (e.remote) tell('u', r2(v.x), 0, r2(v.z)); else e.vel.add(v); } } boom(V(f.pos.x, f.pos.y+1, f.pos.z), 2, '#ffe14a'); }
     tell('a', ...say);
   }
 
@@ -258,19 +257,23 @@ const Duel = (() => {
     let mx = i.mx, my = i.my; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     const s = k.spd * (i.aim ? .72 : 1), c = Math.cos(f.yaw), n = Math.sin(f.yaw), wx = (mx*c + my*n)*s, wz = (-mx*n + my*c)*s; // my: -1 is forward
     if (f.dash > 0) { f.dash -= dt; if (f.dash <= 0) { f.vel.x *= .35; f.vel.z *= .35; } }
-    else { const a = Math.min(1, dt*(f.ground ? 13 : f.leap ? 1.2 : 4)); f.vel.x += (wx-f.vel.x)*a; f.vel.z += (wz-f.vel.z)*a; }
-    if (i.jump) { if (f.ground || f.t === 2 && f.air < (f.mk > 2 ? 2 : 1)) { if (!f.ground) f.air++; f.vel.y = 7.8; f.ground = false; fx('jump', f); } i.jump = false; }
+    else if (f.charge) { const c = f.charge, side = c.t > .28, d = side ? c.b : c.a; c.t += dt; f.vel.x = d.x*17; f.vel.z = d.z*17; const l = Math.hypot(f.pos.x-f.foe.pos.x, f.pos.z-f.foe.pos.z);
+      if (c.t > .42 || l < 1.25) { f.charge = null; f.vel.x *= .25; f.vel.z *= .25; if (l < (f.mk > 4 ? 4.6 : 3.2) && Math.abs(f.pos.y-f.foe.pos.y) < 1.5) hurt(f.foe, (f.mk > 4 ? 40 : 20)*f.k.boost, f, { from: f.pos }); boom(f.pos, f.mk > 4 ? 4 : 2.4, pal.sun); fx('slam', f); } }
+    else if (f.rush > 0) { f.rush -= dt; if (f.rush <= 0) { f.vel.x *= .45; f.vel.z *= .45; } }
+    else { const a = Math.min(1, dt*(f.ground ? 13 : 4)); f.vel.x += (wx-f.vel.x)*a; f.vel.z += (wz-f.vel.z)*a; }
+    f.rushCd = Math.max(0, f.rushCd-dt);
+    if (i.dash) { i.dash = false; if (f.rushCd <= 0 && !f.charge && f.dash <= 0) { // everyone can dash: a quick step the way you're moving. Shots still hit you.
+      const d = look(f.yaw, 0).multiplyScalar(-i.my).addScaledVector(V(Math.cos(f.yaw), 0, -Math.sin(f.yaw)), i.mx); if (d.length() < .2) d.copy(look(f.yaw, 0)); d.y = 0; f.vel.x = d.normalize().x*DASH.speed; f.vel.z = d.z*DASH.speed; f.rush = DASH.time; f.rushCd = DASH.wait; bits.burst(V(f.pos.x, .3+f.pos.y, f.pos.z), Art.BONE, 6, 2.4, .12, 5, .35); fx('dash', f); } }
     f.vel.y -= GRAV*dt;
     const was = f.ground, py = f.pos.y;
     f.pos.x += f.vel.x*dt; f.pos.z += f.vel.z*dt; solid(f);
     f.pos.y += f.vel.y*dt; const g = support(f);
     if (f.pos.y <= g || was && f.vel.y <= 0 && f.pos.y-g < .56) {
       const dy = g-py; if (was && Math.abs(dy) > .1) f.step = clamp(f.step+dy, -.7, .7);
-      if (!was) { fx('land', f); if (f.leap && Math.hypot(f.pos.x-f.foe.pos.x, f.pos.z-f.foe.pos.z) < (f.mk > 4 ? 4.6 : 3.2) && Math.abs(f.pos.y-f.foe.pos.y) < 1.5) hurt(f.foe, (f.mk > 4 ? 40 : 20)*f.k.boost, f, { from: f.pos }); if (f.leap) boom(f.pos, f.mk > 4 ? 4 : 2.4, pal.sun); }
-      f.pos.y = g; f.vel.y = 0; f.ground = true; f.air = 0; f.leap = 0;
+      if (!was) fx('land', f);
+      f.pos.y = g; f.vel.y = 0; f.ground = true;
     } else f.ground = false;
     f.step *= Math.exp(-dt*14);
-    for (const [x, z] of D.pads) if (f.ground && f.pos.y < .1 && Math.hypot(f.pos.x-x, f.pos.z-z) < 1.05) { f.vel.y = 12; f.ground = false; fx('pad', f); }
     // two bodies cannot share a spot
     const e = f.foe; if (!e.dead && Math.abs(e.pos.y-f.pos.y) < 1.4) { const x = f.pos.x-e.pos.x, z = f.pos.z-e.pos.z, d = Math.hypot(x, z); if (d < .95 && d > .001) { f.pos.x += x/d*(.95-d)*.5; f.pos.z += z/d*(.95-d)*.5; solid(f); } }
     const sp = Math.hypot(f.vel.x, f.vel.z), b0 = f.bob; if (f.ground) f.bob += sp*dt*1.35; if (Math.floor(f.bob/Math.PI) !== Math.floor(b0/Math.PI) && sp > 1.5) fx('step', f);
@@ -301,7 +304,7 @@ const Duel = (() => {
     const mv = b.path && !seen ? b.path.clone().sub(f.pos) : null, wy = (mv ? Math.atan2(-mv.x, -mv.z) : Math.atan2(-to.x, -to.z)+b.ex), wp = mv ? 0 : Math.asin(clamp(to.y/l, -1, 1))+b.ey, dy = wrap(wy-f.yaw), dp = wp-f.pitch, mt = L.turn*dt;
     i.dy = clamp(dy*Math.min(1, dt*12), -mt, mt); i.dp = clamp(dp*Math.min(1, dt*12), -mt, mt);
     // legs: strafe around a favourite distance, or follow a route when the target is hidden
-    b.sw -= dt; if (b.sw <= 0) { b.sw = rnd(1.3, .45); b.side = Math.random() < .5 ? -1 : 1; b.rest = Math.random() < .12; if (seen && Math.random() < .22) i.jump = true; }
+    b.sw -= dt; if (b.sw <= 0) { b.sw = rnd(1.3, .45); b.side = Math.random() < .5 ? -1 : 1; b.rest = Math.random() < .12; if (seen && Math.random() < .3) i.dash = true; }
     b.rt = (b.rt || 0)-dt;
     const inTide = Math.hypot(f.pos.x, f.pos.z) > D.radius-1.5, thirsty = pot.visible && f.hp < f.max*.55;
     let gx = 0, gz = 0;
@@ -309,7 +312,7 @@ const Duel = (() => {
     if (goal) { if (b.rt <= 0) { b.rt = .3; b.path = route(f.pos, goal); if (!seen && !b.path && !inTide && !thirsty) b.last = e.pos.clone(); } if (b.path) { gx = b.path.x-f.pos.x; gz = b.path.z-f.pos.z; } }
     else { b.path = null; const nx = to.x/l, nz = to.z/l, w = clamp((dist-f.k.like)/3, -1, 1); gx = nx*w - nz*b.side*(b.rest ? 0 : 1); gz = nz*w + nx*b.side*(b.rest ? 0 : 1); }
     const gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl; const c = Math.cos(f.yaw), n = Math.sin(f.yaw); i.mx = gx*c - gz*n; i.my = gx*n + gz*c;
-    if (Math.hypot(f.vel.x, f.vel.z) < 1 && !b.rest) { b.stuck = (b.stuck || 0)+dt; if (b.stuck > .4) { b.stuck = 0; b.side *= -1; i.jump = true; } } else b.stuck = 0;
+    if (Math.hypot(f.vel.x, f.vel.z) < 1 && !b.rest) { b.stuck = (b.stuck || 0)+dt; if (b.stuck > .4) { b.stuck = 0; b.side *= -1; i.dash = true; } } else b.stuck = 0;
     // trigger finger
     b.burst -= dt; if (b.burst < -rnd(.5, .1)*(1.4-L.duty)) b.burst = rnd(1.1, .4)*L.duty*1.4;
     i.fire = seen && b.see > L.react && b.burst > 0 && Math.hypot(wrap(Math.atan2(-to.x, -to.z)-f.yaw), dp) < .05+L.err+.5/Math.max(l, 1) && dist < f.k.far*1.1;
@@ -322,7 +325,7 @@ const Duel = (() => {
   function update(dtReal, opt) {
     if (!D) return; const dt = Math.min(dtReal, .04) * D.scale; sky.userData.u.tm.value += dt;
     if (D.freeze > 0) D.freeze -= dt; else if (!D.over) D.t += dt;
-    for (const f of D.f) { if (f.dead) continue; if (f.remote) { ghost(f, dt); continue; } if (f.down) { f.in.fire = f.in.abil = f.in.jump = false; f.in.mx = f.in.my = 0; } if (D.freeze > 0) { f.in.mx = f.in.my = 0; f.in.abil = f.in.jump = false; } if (f.bot && !D.over && D.freeze <= 0) think(f, dt); else if (f.bot) { f.in.fire = f.in.abil = false; f.in.mx = f.in.my = 0; } if (!f.bot && !D.over && D.freeze <= 0) { assist(f, dt, opt.auto); const hand = f.in.fire; if (f.auto) f.in.fire = true; move(f, dt); f.in.fire = hand; } else move(f, dt); }
+    for (const f of D.f) { if (f.dead) continue; if (f.remote) { ghost(f, dt); continue; } if (f.down) { f.in.fire = f.in.abil = f.in.dash = false; f.in.mx = f.in.my = 0; } if (D.freeze > 0) { f.in.mx = f.in.my = 0; f.in.abil = f.in.dash = false; } if (f.bot && !D.over && D.freeze <= 0) think(f, dt); else if (f.bot) { f.in.fire = f.in.abil = false; f.in.mx = f.in.my = 0; } if (!f.bot && !D.over && D.freeze <= 0) { assist(f, dt, opt.auto); const hand = f.in.fire; if (f.auto) f.in.fire = true; move(f, dt); f.in.fire = hand; } else move(f, dt); }
     for (let n = D.shots.length; n--;) {
       const s = D.shots[n], d = s.v.clone().normalize(), l = s.v.length()*dt, w = ray(s.p, d, l), e = s.by.foe, h = !e.dead && hitBody(s.p, d, e, .15); let gone = false; s.life -= dt;
       if (h && h.t < Math.min(w, l)) { s.p.addScaledVector(d, h.t); if (s.blast) explode(s); else { hurt(e, s.dmg, s.by, { from: s.by.pos }); bits.burst(s.p, [pal.acc], 6, 4, .1); } gone = true; }

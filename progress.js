@@ -35,7 +35,7 @@ const Forge = (() => {
   const ARMOR = ['Bare finish', 'Riveted brass', 'Chrome plate', 'Signal shell', 'Void halo'], GADGET = ['No gadget', 'Glow flask', 'Geared flasks', 'Caged orb', 'Prism core'];
   const NEW = [['', 'A steam tank feeds it: 25% more rounds', 'A vented shroud keeps it cool: reloads 20% faster', 'Twin rails replace the barrel: tighter aim, and it fires light', 'Floating rings and a live core: fires 12% faster'], ['', 'Goggles, a brass collar and rivets all round', 'Chrome collar, bumpers and an antenna', 'A glowing visor and a hard shell', 'Fins, a lit base and a halo']];
   const PERK = [null, // tricks learned at gadget levels 3 and 5
-    { 3: 'Sidestep reloads the gun', 5: 'Shots right after a Sidestep hit 40% harder' }, { 3: 'A third jump in the air', 5: 'Landing an L-leap hits twice as hard, over a wider ring' }, { 3: 'The shot that breaks Vanish hits 40% harder', 5: 'Vanish heals 25' },
+    { 3: 'Sidestep reloads the gun', 5: 'Shots right after a Sidestep hit 40% harder' }, { 3: 'L-charge is ready again 30% sooner', 5: 'Ending an L-charge hits twice as hard, over a wider ring' }, { 3: 'The shot that breaks Vanish hits 40% harder', 5: 'Vanish heals 25' },
     { 3: 'Bigger explosions', 5: 'Castle walls stand twice as long and heal 25' }, { 3: 'Nova throws 24 blades', 5: 'Nova refills both guns' }, { 3: 'Decree throws the enemy back', 5: 'Once per duel, survives a killing hit with 1 health' }];
   const fresh = () => ({ scrap: 0, total: 0, parts: [null, [0,0,0], [0,0,0], [0,0,0], [0,0,0], [0,0,0], [0,0,0]], war: 0, stars: [], best: 0, seen: {} });
   let P = Object.assign(fresh(), Store.get('profile', {})); if (!Array.isArray(P.parts) || P.parts.length !== 7) P.parts = fresh().parts;

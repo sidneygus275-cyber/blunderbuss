@@ -3,7 +3,7 @@
 // (or through PeerJS's relay when a network won't allow that). It offers the same few calls net.js uses on claude.ai.
 const Direct = (() => {
   const LIB = /BlunderbussApp/.test(navigator.userAgent) ? 'vendor/peerjs.min.js' : 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
-  const me = 'p'+Math.random().toString(36).slice(2, 12), id = code => 'blunderbuss-v2-'+code, server = () => window.BLUNDERBUSS_PEER || {};
+  const me = 'p'+Math.random().toString(36).slice(2, 12), id = code => 'blunderbuss-v3-'+code, server = () => window.BLUNDERBUSS_PEER || {};
   const load = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => no(new Error('offline')); document.head.append(s); });
   // Reserve the game's name if we're the host; guests get a throwaway one.
   const register = (name, tries) => new Promise((ok, no) => {
