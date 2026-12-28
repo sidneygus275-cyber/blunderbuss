@@ -2,20 +2,21 @@
 // with ink outlines. Everything is built from code, there are no image or model files.
 const Art = (() => {
   const T = THREE, C = h => new T.Color(h);
+  // a and b are the light and dark squares: always between Bone (near white) and ink (near black), so both armies stand out on both.
   const ERA_PALS = [[0,1,2,3],[4,5],[6,7],[8,9],[10,11]], PAL = [
-    { name: 'Vermilion', sky: '#ff5533', sky2: '#ff7247', sun: '#ffe08a', shade: '#4a1560', a: '#fff1dc', b: '#ffa36b', block: '#fff1dc', acc: '#2338ff', ink: '#6a4fd0' },
-    { name: 'Cobalt', sky: '#2a3dff', sky2: '#4458ff', sun: '#ffe14a', shade: '#0f1470', a: '#f1f0ff', b: '#93a2ff', block: '#ffe14a', acc: '#ff4d6d', ink: '#5a48c8' },
-    { name: 'Bubblegum', sky: '#ff78b2', sky2: '#ff93c2', sun: '#fff3a3', shade: '#0b4f66', a: '#fff5f9', b: '#ffbcd8', block: '#35ccb6', acc: '#ffd400', ink: '#3f6fa8' },
-    { name: 'Marigold', sky: '#ffbe12', sky2: '#ffcd45', sun: '#ff4f36', shade: '#6d1640', a: '#fff7de', b: '#ffdf80', block: '#ff6a4d', acc: '#1d4ed8', ink: '#8a4a9e' },
+    { name: 'Vermilion', sky: '#ff5533', sky2: '#ff7247', sun: '#ffe08a', shade: '#4a1560', a: '#f7ab84', b: '#b23a22', block: '#fff1dc', acc: '#2338ff', ink: '#3d2c94' },
+    { name: 'Cobalt', sky: '#2a3dff', sky2: '#4458ff', sun: '#ffe14a', shade: '#0f1470', a: '#93b0ff', b: '#2c46c4', block: '#ffe14a', acc: '#ff4d6d', ink: '#37206e' },
+    { name: 'Bubblegum', sky: '#ff78b2', sky2: '#ff93c2', sun: '#fff3a3', shade: '#0b4f66', a: '#ff9fc6', b: '#b23a74', block: '#35ccb6', acc: '#ffd400', ink: '#1f3a6e' },
+    { name: 'Marigold', sky: '#ffbe12', sky2: '#ffcd45', sun: '#ff4f36', shade: '#6d1640', a: '#f6bb48', b: '#a4551a', block: '#ff6a4d', acc: '#1d4ed8', ink: '#4a2470' },
     // later eras. "glow" is the light their machines give off
-    { name: 'Verdigris', sky: '#1f9e94', sky2: '#2fb3a7', sun: '#ffd9a0', shade: '#3a1230', a: '#ffe9cf', b: '#e79a5b', block: '#d0703c', acc: '#ffd23a', ink: '#7a4a9a' },
-    { name: 'Boiler', sky: '#d9502e', sky2: '#e8683f', sun: '#a8f0e2', shade: '#1d2b57', a: '#fbe6c4', b: '#d79a5e', block: '#2f9a92', acc: '#ffd23a', ink: '#5c4ab8' },
-    { name: 'Chrome', sky: '#d3dcff', sky2: '#e4eaff', sun: '#ff4d2e', shade: '#2c3566', a: '#ffffff', b: '#b2c0f2', block: '#e6ebff', acc: '#ff4d2e', ink: '#5a62c8', glow: '#ff4d2e' },
-    { name: 'Acid', sky: '#c2f02c', sky2: '#d2fb52', sun: '#ffffff', shade: '#123a3a', a: '#f6ffe0', b: '#98d8c4', block: '#e9eef5', acc: '#ff3d7f', ink: '#3f6fa8', glow: '#ff3d7f' },
-    { name: 'Signal', sky: '#3d10ad', sky2: '#4b19c4', sun: '#ff3dbb', shade: '#12063a', a: '#ddd2ff', b: '#8468f5', block: '#3a24a0', acc: '#2ff3ff', ink: '#8a5cff', glow: '#2ff3ff' },
-    { name: 'Relay', sky: '#00507a', sky2: '#006494', sun: '#2ff3ff', shade: '#04122e', a: '#d4f7ff', b: '#4fb3e8', block: '#16508c', acc: '#ff3dbb', ink: '#6a7aff', glow: '#ff3dbb' },
-    { name: 'Void', sky: '#180b30', sky2: '#24113f', sun: '#ffffff', shade: '#07030f', a: '#d4caf0', b: '#6a49b8', block: '#38235f', acc: '#ff2e63', ink: '#8d6bff', glow: '#ff2e63' },
-    { name: 'Blank', sky: '#ece4ff', sky2: '#f8f4ff', sun: '#180b30', shade: '#3b1a78', a: '#ffffff', b: '#d2beff', block: '#2a1846', acc: '#7a2cff', ink: '#6a3df0', glow: '#ffc21a' }
+    { name: 'Verdigris', sky: '#1f9e94', sky2: '#2fb3a7', sun: '#ffd9a0', shade: '#3a1230', a: '#eaa870', b: '#8c4a26', block: '#d0703c', acc: '#ffd23a', ink: '#432472' },
+    { name: 'Boiler', sky: '#d9502e', sky2: '#e8683f', sun: '#a8f0e2', shade: '#1d2b57', a: '#dcb480', b: '#80532f', block: '#2f9a92', acc: '#ffd23a', ink: '#322a86' },
+    { name: 'Chrome', sky: '#d3dcff', sky2: '#e4eaff', sun: '#ff4d2e', shade: '#2c3566', a: '#a3b9ea', b: '#4a66b0', block: '#e6ebff', acc: '#ff4d2e', ink: '#2a2c78', glow: '#ff4d2e' },
+    { name: 'Acid', sky: '#c2f02c', sky2: '#d2fb52', sun: '#ffffff', shade: '#123a3a', a: '#86d2ba', b: '#1f7867', block: '#e9eef5', acc: '#ff3d7f', ink: '#223a78', glow: '#ff3d7f' },
+    { name: 'Signal', sky: '#3d10ad', sky2: '#4b19c4', sun: '#ff3dbb', shade: '#12063a', a: '#62bce2', b: '#1d5f9e', block: '#3a24a0', acc: '#2ff3ff', ink: '#3a1a86', glow: '#2ff3ff' },
+    { name: 'Relay', sky: '#00507a', sky2: '#006494', sun: '#2ff3ff', shade: '#04122e', a: '#f794cf', b: '#9c3080', block: '#16508c', acc: '#ff3dbb', ink: '#2a2a92', glow: '#ff3dbb' },
+    { name: 'Void', sky: '#180b30', sky2: '#24113f', sun: '#ffffff', shade: '#07030f', a: '#b8a0ea', b: '#5c42aa', block: '#38235f', acc: '#ff2e63', ink: '#1e123e', glow: '#ff2e63' },
+    { name: 'Blank', sky: '#ece4ff', sky2: '#f8f4ff', sun: '#180b30', shade: '#3b1a78', a: '#c8a8ff', b: '#7638d6', block: '#2a1846', acc: '#7a2cff', ink: '#26124e', glow: '#ffc21a' }
   ];
   const BONE = '#fff6e6', INK = '#17121f', cell = { value: 9 };
   const fog = { value: C('#ff5533') }, fogR = { value: new T.Vector2(60, 320) }, res = { value: new T.Vector2(1, 1) };
@@ -67,7 +68,7 @@ const Art = (() => {
   });
   const flat = c => new T.MeshBasicMaterial({ color: C(c) });
   // Bone gets an ink line, Ink gets a cream "sticker" line so it reads on any background.
-  const army = (min = 0) => ({ 1: { body: toon(BONE, '#4a1560', 'plain', { min }), rig: toon(BONE, '#4a1560', 'paint', { min }), line: outline(INK, 3), eye: flat(INK) }, '-1': { body: toon('#6a4fd0', INK, 'plain', { min }), rig: toon('#6a4fd0', INK, 'paint', { min }), line: outline(BONE, 3), eye: flat('#ffe14a') } });
+  const army = (min = 0) => ({ 1: { body: toon(BONE, '#4a1560', 'plain', { min }), rig: toon(BONE, '#4a1560', 'paint', { min }), line: outline(INK, 3), eye: flat(INK) }, '-1': { body: toon('#3d2c94', INK, 'plain', { min }), rig: toon('#3d2c94', INK, 'paint', { min }), line: outline(BONE, 3), eye: flat('#ffe14a') } });
   const mats = { army: army(), duel: army(), view: army(.12), ring: toon('#ffd23a', '#a83a00'), ringLine: outline(INK, 2) };
   const setPal = i => {
     const p = PAL[i]; fog.value.set(p.sky);

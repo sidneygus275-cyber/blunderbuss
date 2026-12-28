@@ -131,7 +131,7 @@ const Rules = (() => {
   };
   // Picks a move a little at a time so the picture never freezes while it thinks.
   // ply and past keep a game from stalling: the longer it runs the more it wants a fight, and it won't just undo its last move.
-  const think = async (s, level, pause, ply = 0, past = null, worn = null) => {
+  const think = async (s, level, pause, ply = 0, past = null, worn = null, hot = null) => {
     const w = sq => worn ? worn[sq] : 0;
     const nerve = 85+Math.max(0, ply-10)*9;
     const depth = [0, 1, 2][level]+(s.box && level < 2 ? 1 : 0), noise = (s.box ? [45, 16, 4] : [90, 22, 4])[level], limit = [300, 600, 1500][level];
@@ -144,6 +144,7 @@ const Rules = (() => {
         v = nerve + p * v - (1-p) * search(apply(s, m, false), depth, -1e9, 1e9);
       }
       else if (w(m.from) > 30 && attacked(s.b, m.from, -s.turn) && !attacked(apply(s, m).b, m.to, -s.turn)) v += w(m.from)*.7; // the hurt pull back to heal
+      if (hot && hot.length) { const x = Math.min(500, VAL[Math.abs(s.b[m.from])]); if (hot.includes(m.to)) v -= x*.2; else if (hot.includes(m.from)) v += x*.14; } // marked squares hurt
       if (past && m.from === past[1] && m.to === past[0]) v -= 70;
       v += (Math.random() - .5) * noise;
       if (v > bv) { bv = v; best = m; }

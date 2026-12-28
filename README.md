@@ -8,7 +8,7 @@ Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer brows
 
 ## What's in it
 
-- **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board
+- **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board. Every battle has its own place, its own rule and a named boss
 - **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece's gun, armor and trick upgrade separately, and every step changes how it looks and fights
 - **Health that lasts**: every piece has a health bar on the board. Damage stays after a duel and heals 3% a move
 - **The attacker's edge**: the defender is caught reloading, and the attacker hits 20% harder. In simulated even duels the attacker wins about 62%
@@ -59,6 +59,9 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 | `direct.js` | Phone-to-phone connection for the app |
 | `menu.js` | The slow-motion battle behind the title |
 | `forge.js` | The Forge's 3D stage |
+| `stage.js` | The scenery around each campaign battle |
+| `war.js` | The campaign's ten rules and ten bosses |
+| `logo.js` | The 3D title logo |
 | `sound.js` | Every sound effect, voice and tune, worked out in code |
 | `game.js` | Screens, board, controls and the main loop |
 
@@ -72,4 +75,4 @@ The app bundles Three.js and PeerJS (both MIT) and the fonts Dela Gothic One and
 
 ## Tests
 
-`node test/perft.js` checks the chess rules against known move counts. `node test/sounds.js` bakes every sound, checks it and writes them out as WAV files. `test/fake_room.js` stands in for the online connection, with lag, so two local tabs can play each other.
+`node test/perft.js` checks the chess rules against known move counts. `node test/contrast.js` checks that both armies stand out on every board. `node test/sounds.js` bakes every sound, checks it and writes them out as WAV files. `test/fake_room.js` stands in for the online connection, with lag, so two local tabs can play each other.

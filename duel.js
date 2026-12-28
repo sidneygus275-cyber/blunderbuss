@@ -105,10 +105,10 @@ const Duel = (() => {
   // Attacking pays: the defender is caught reloading, and everything the attacker lands hits harder.
   const EDGE = { dmg: 1.2, caught: 1.4 };
   function fighter(p, z, attacker, wait) {
-    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), max = Math.round(k.hp + p.stars*10), hp = Math.max(1, Math.round(max*(1-(p.worn || 0)/100))), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
+    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), max = Math.round((k.hp + p.stars*10)*(p.tough || 1)), hp = Math.max(1, Math.round(max*(1-(p.worn || 0)/100))), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
     // The queen carries a gun in each hand; everyone else has one.
     const view = new T.Group(), flash = new T.Mesh(starG, flashM), arms = [1, -1].slice(0, p.t === 5 ? 2 : 1).map(side => { const g = Art.held(p.t, p.c, Art.mats.view, look1); g.userData.side = side; view.add(g); return g; }); view.add(flash); flash.visible = false; vm.add(view);
-    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: attacker ? k.mag : 0, cool: .3, rel: attacker ? 0 : wait+EDGE.caught, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
+    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: attacker && !p.green ? k.mag : 0, cool: .3, rel: attacker && !p.green ? 0 : wait+EDGE.caught, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
       in: { mx: 0, my: 0, dy: 0, dp: 0, fire: false, jump: false, abil: false, aim: false, reload: false }, brain: { t: 0, see: 0, ex: 0, ey: 0, tx: 0, ty: 0, side: 1, sw: 0, burst: 0, path: null, last: null } };
   }
 
@@ -122,6 +122,7 @@ const Duel = (() => {
     const f0 = cfg.sq & 7, r0 = cfg.sq >> 3, bx = cfg.box || [0, 7, 0, 7]; board.scale.set((bx[1]-bx[0]+1)/8, 1, (bx[3]-bx[2]+1)/8); board.position.x = ((bx[0]+bx[1])/2-f0)*SQ; board.position.z = (r0-(bx[2]+bx[3])/2)*SQ; M.board.userData.u.uOff.value.set(f0 - .5 + 1, 7 - r0 + .5);
     D.statues = new T.Group(); scene.add(D.statues);
     for (const s of cfg.statues) { const p = Art.piece(s.t, s.c, { stars: s.stars, shadow: false, mk: s.mk }); p.scale.setScalar(17); p.position.set(((s.sq & 7)-f0)*SQ, -.2, (r0-(s.sq >> 3))*SQ); D.statues.add(p); }
+    if (cfg.place) { const g = D.place = cfg.place, m = [(bx[0]+bx[1])/2-3.5, 3.5-(bx[2]+bx[3])/2-(bx[3]-bx[2]+1)/2]; g.scale.setScalar(SQ); g.position.set((m[0]+3.5-f0)*SQ, -.2, (m[1]-3.5+r0)*SQ); scene.add(g); } // the battle's scenery, seen from ground level
     D.f = [fighter(cfg.bone, 12, cfg.attacker === 1, D.freeze), fighter(cfg.inkp, -12, cfg.attacker === -1, D.freeze)];
     D.f[0].foe = D.f[1]; D.f[1].foe = D.f[0];
     D.net = cfg.net || null; D.out = []; D.evN = 0; D.seen = 0; D.potN = 0;
@@ -132,7 +133,7 @@ const Duel = (() => {
   function end() {
     if (!D) return;
     for (const f of D.f) { scene.remove(f.mesh); vm.remove(f.view); }
-    scene.remove(D.statues); for (const s of D.shots) scene.remove(s.mesh); for (const w of D.walls) { scene.remove(w.mesh); w.mesh.children[0].geometry.dispose(); }
+    if (D.place) scene.remove(D.place); scene.remove(D.statues); for (const s of D.shots) scene.remove(s.mesh); for (const w of D.walls) { scene.remove(w.mesh); w.mesh.children[0].geometry.dispose(); }
     booms.forEach(b => b.visible = false); bits.clear(); D = null;
   }
 
@@ -142,7 +143,7 @@ const Duel = (() => {
     if (D.net && by && by.remote && !o.net) return; // their phone decides what their shots hit
     if (D.net && f.remote && o.tide) return;
     if (f.shield > 0 && !o.tide) { fx('block', f); return; }
-    if (by && by.bot) amt *= by.bot.dmg; if (by && by !== f && by.attacker && !o.net) amt *= EDGE.dmg;
+    if (by && by.bot) amt *= by.bot.dmg; if (by && by !== f && by.attacker && !o.net) amt *= EDGE.dmg; if (by && by !== f && by.sharp && !o.net) amt *= by.sharp;
     amt = Math.max(1, Math.round(amt));
     if (f.remote) { by.dealt += amt; f.hurt = 1; fx('hit', by, { amt, head: o.head, at: f }); const q = o.push || [0, 0, 0]; tell('h', amt, o.head ? 1 : 0, ...q.map(v => +v.toFixed(1))); return; }
     if (by === f) amt = Math.min(amt, f.hp-1); // your own rocket stings but never decides the duel
