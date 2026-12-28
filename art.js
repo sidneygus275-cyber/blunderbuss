@@ -125,7 +125,7 @@ const Art = (() => {
   const ringG = merge([new T.TorusGeometry(.5, .05, 6, 24).rotateX(Math.PI/2)]);
   const piece = (t, c, { stars = 0, set = mats.army, shadow = true, mk = 1 } = {}) => {
     const g = new T.Group(), [b, e] = geo(t), body = new T.Mesh(b, set[c].body), line = new T.Mesh(b, set[c].line), eye = new T.Mesh(e, set[c].eye);
-    body.castShadow = body.receiveShadow = shadow; const rig = Art.carried(t, c, set, shadow, mk); g.add(body, line, eye, rig); if (mk > 1) { const gear = Art.gear(t, c, set, mk); g.add(gear); if (mk > 3) eye.scale.setScalar(0); } // a visor covers the eyes from Mark 4
+    body.castShadow = body.receiveShadow = shadow; const rig = Art.carried(t, c, set, shadow, mk); g.add(body, line, eye, rig); const armor = Art.digits(mk)[1]; if (armor > 1) { const gear = Art.gear(t, c, set, mk); g.add(gear); if (armor > 3) eye.scale.setScalar(0); } // a visor covers the eyes from Mark 4
     for (let i = 0; i < stars; i++) { const r = new T.Mesh(ringG, mats.ring), l = new T.Mesh(ringG, mats.ringLine), s = 1 - i*.1; for (const m of [r, l]) { m.position.y = .24 + i*.13; m.scale.set(s, 1, s); g.add(m); } }
     g.userData = { body, line, eye, rig, t, c, mk }; g.rotation.y = (c > 0 ? Math.PI : 0) + (t === 2 ? .75 : 0); // knights stand side-on so their shape reads
     return g;

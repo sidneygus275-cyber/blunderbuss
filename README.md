@@ -8,8 +8,8 @@ Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer brows
 
 ## What's in it
 
-- **The Long War**: a ten-battle story campaign, from gunpowder to the edge of the board
-- **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece has five Marks (Powder, Steam, Chrome, Signal, Void) with new weapons and new tricks
+- **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board
+- **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece's gun, armor and trick upgrade separately, and every step changes how it looks and fights
 - **Online play**: two people, two phones. Duels are even, so upgrades show but don't count
 - **Two players, one phone**: split screen, from opposite ends
 - **Quick game**: a full board against the computer
@@ -50,7 +50,7 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 |---|---|
 | `rules.js` | Chess rules and the computer's chess brain |
 | `art.js` | The halftone print look, palettes and piece models |
-| `armory.js` | Every weapon and suit of armor, for all five Marks |
+| `armory.js` | Every gun, suit of armor and gadget, at all five levels |
 | `progress.js` | Story, campaign, scrap and upgrades |
 | `duel.js` | The shooter: arenas, weapons, bots, online duels |
 | `net.js` | Keeps two players' games in step |

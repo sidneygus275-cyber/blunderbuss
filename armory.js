@@ -100,8 +100,19 @@ const MUZZLE = [0, .46, .8, 1.24, .84, .62, .72], GRIP = [0, .08, .1, .02, 0, .0
 const limb = (a, b, r1, r2) => { const A = new T.Vector3(...a), d = new T.Vector3(...b).sub(A), l = d.length(), g = new T.CylinderGeometry(r2, r1, l, fine ? 14 : 8); g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()))); return g.translate(a[0]+(b[0]-a[0])/2, a[1]+(b[1]-a[1])/2, a[2]+(b[2]-a[2])/2); };
 const glove = (x, y, z, s = 1, side = 1) => [ball(.075*s, x, y, z, .95, 1, .95), ...[0,1,2].map(i => ball(.034*s, x-side*.03*s, y+(.045-i*.042)*s, z-.062*s, 1.5, .8, .9)), ball(.03*s, x-side*.05*s, y+.07*s, z-.01*s, .8, .8, 1.7)];
 const arm = (sh, el, h, s = 1, side = 1) => [...p('skin', ball(.085*s, ...sh), limb(sh, el, .062*s, .052*s), ball(.055*s, ...el), limb(el, h, .052*s, .046*s), ...glove(...h, s, side)), ...p('trim', (() => { const k = .72, a = el.map((v, i) => v+(h[i]-v)*k), b = el.map((v, i) => v+(h[i]-v)*(k+.12)); return limb(a, b, .068*s, .072*s); })())];
-let MK = 1; // the Mark being built
-const put = (t, s, x, y, z) => [...GUNS[t](), ...UPGRADE(t, MK)].map(g => { const k = g.userData.slot; g.scale(s, s, s).translate(x, y, z); g.userData.slot = k; return g; });
+// The gadget that powers a piece's special move, clipped to the left of its gun (on top of the cannon).
+const TRICK = (t, n) => {
+  if (n < 2) return []; const [y, r, w, L] = AX[t], big = t === 4, x = big ? 0 : -(w+.075), Y = big ? r+.1 : y-.02, z = big ? -.12 : -L*.2, at = (g, dx = 0, dy = 0, dz = 0) => g.translate(x+dx, Y+dy, z+dz), k = big ? 1.5 : 1.05;
+  const flask = (dy, l) => [...p('glow', at(cyl(.034*k, .034*k, l, 0, 0, 0, Math.PI/2), 0, dy)), ...p('trim', ...[1, 0, -1].map(q => at(cyl(.042*k, .042*k, .022, 0, 0, 0, Math.PI/2), 0, dy, q*l*.48)))];
+  const arm = p('metal', at(box(big ? .05 : .09, big ? .1 : .04, .05), big ? 0 : .045, big ? -.05 : 0));
+  let out; if (n === 2) out = [...arm, ...flask(0, .17*k)];
+  else if (n === 3) out = [...arm, ...flask(.042*k, .19*k), ...flask(-.042*k, .19*k), ...p('trim', at(cyl(.062*k, .062*k, .026, 0, 0, 0, 0, Math.PI/2, 12), -.035*k), ...Array.from({ length: 8 }, (_, i) => { const a = i*Math.PI/4; return at(box(.026, .026*k, .026*k, 0, 0, 0, a), -.035*k, Math.sin(a)*.07*k, Math.cos(a)*.07*k); }))];
+  else if (n === 4) out = [...arm, ...p('glow', at(ball(.058*k, 0, 0, 0), -.03*k)), ...p('trim', ...[0, 1.05, 2.1].map(a => at(new T.TorusGeometry(.082*k, .0095*k, 6, 20).rotateY(a), -.03*k)), ...[1, -1].map(q => at(cyl(.03*k, .03*k, .03, 0, 0, 0), -.03*k, q*.085*k)))];
+  else out = [...arm, ...p('glow', at(new T.OctahedronGeometry(.066*k).scale(.8, 1.55, .8), -.05*k), at(new T.TorusGeometry(.115*k, .009*k, 6, 24).rotateX(Math.PI/2), -.05*k), ...[0, 2.09, 4.18].map(a => at(new T.OctahedronGeometry(.022*k), -.05*k+Math.sin(a)*.115*k, 0, Math.cos(a)*.115*k))), ...p('trim', at(new T.TorusGeometry(.05*k, .012*k, 6, 18).rotateX(Math.PI/2), -.05*k, -.1*k))];
+  out.forEach(g => g.userData.mk = n); return out;
+};
+let MK = 1, TK = 1; // the gun level and gadget level being built
+const put = (t, s, x, y, z) => { s *= 1+(MK-1)*.03; return [...GUNS[t](), ...UPGRADE(t, MK), ...TRICK(t, TK)].map(g => { const u = g.userData; g.scale(s, s, s).translate(x, y, z); g.userData = u; return g; }); };
 
 // How each piece carries its weapon. Origin: the middle of the body at PIVOT height, facing -Z.
 const PIVOT = [0, .72, .98, 1.02, .8, 1.02, 1.04];
@@ -128,19 +139,21 @@ const VIEW = [null,
   () => [...put(6, 1, 0, 0, 0), ...fore([.0,-.12,.09], [.16,-.42,.6], 1.2)]
 ];
 const cache = {};
-const build = (kind, t, c, mk) => cache[kind+t+c+mk] || (cache[kind+t+c+mk] = (() => {
-  fine = kind === 'v'; MK = mk; const parts = kind === 'g' ? GEAR(t, mk) : (kind === 'v' ? VIEW : CARRY)[t](), g = merge(parts), lit = [], shd = [], a = new T.Color(), b = new T.Color();
-  for (const q of parts) { const slot = q.userData.slot, col = slot === 'hole' ? HOLE : PAINT[c][mk][slot], n = q.index ? q.index.count : q.attributes.position.count; if (col) { a.set(col[0]); b.set(col[1]); } else { a.setRGB(-1, 0, 0); b.setRGB(0, 0, 0); } for (let i = 0; i < n; i++) { lit.push(a.r, a.g, a.b); shd.push(b.r, b.g, b.b); } }
+const build = (kind, t, c, mk, tk = 1) => cache[kind+t+c+mk+tk] || (cache[kind+t+c+mk+tk] = (() => {
+  fine = kind === 'v' || kind === 'n'; MK = mk; TK = tk; const parts = kind === 'g' ? GEAR(t, mk) : kind === 'n' ? put(t, 1, 0, 0, 0) : (kind === 'v' ? VIEW : CARRY)[t](), g = merge(parts), lit = [], shd = [], a = new T.Color(), b = new T.Color();
+  for (const q of parts) { const slot = q.userData.slot, col = slot === 'hole' ? HOLE : PAINT[c][q.userData.mk || mk][slot], n = q.index ? q.index.count : q.attributes.position.count; if (col) { a.set(col[0]); b.set(col[1]); } else { a.setRGB(-1, 0, 0); b.setRGB(0, 0, 0); } for (let i = 0; i < n; i++) { lit.push(a.r, a.g, a.b); shd.push(b.r, b.g, b.b); } }
   g.setAttribute('aLit', new T.Float32BufferAttribute(lit, 3)); g.setAttribute('aShd', new T.Float32BufferAttribute(shd, 3));
   if (kind === 'c') { g.rotateY(Math.PI); g.attributes.sn.applyMatrix4(new T.Matrix4().makeRotationY(Math.PI)); }
   return g;
 })());
-const rig = (kind, t, c, set, shadow, mk = 1) => { const g = new T.Group(), k = build(kind, t, c, mk), m = new T.Mesh(k, set[c].rig); m.castShadow = shadow; m.receiveShadow = shadow; g.add(m, new T.Mesh(k, set[c].line)); return g; };
+const digits = v => v < 10 ? [v, v, v] : [v/100|0, (v/10|0)%10, v%10]; // look 213 = gun 2, armor 1, gadget 3
+const rig = (kind, t, c, set, shadow, mk = 1, tk = 1) => { const g = new T.Group(), k = build(kind, t, c, mk, tk), m = new T.Mesh(k, set[c].rig); m.castShadow = shadow; m.receiveShadow = shadow; g.add(m, new T.Mesh(k, set[c].line)); return g; };
 Object.assign(Art, {
   MUZZLE, REST,
-  carried: (t, c, set, shadow, mk) => { const g = rig('c', t, c, set, shadow, mk); g.position.y = PIVOT[t]; g.rotation.x = -REST[t]; return g; },
-  held: (t, c, set, mk) => rig('v', t, c, set, false, mk),
-  gear: (t, c, set, mk) => rig('g', t, c, set, false, mk),
+  carried: (t, c, set, shadow, mk) => { const g = rig('c', t, c, set, shadow, digits(mk)[0], digits(mk)[2]); g.position.y = PIVOT[t]; g.rotation.x = -REST[t]; return g; },
+  held: (t, c, set, mk) => rig('v', t, c, set, false, digits(mk)[0], digits(mk)[2]),
+  digits, gunOnly: (t, c, set, look) => rig('n', t, c, set, true, digits(look)[0], digits(look)[2]), gunSpan: t => [-.3-(t === 2 ? .18 : t === 3 ? .3 : 0), [0, .46, .8, 1.24, .84, .62, .72][t]],
+  gear: (t, c, set, mk) => rig('g', t, c, set, false, digits(mk)[1]),
   GLOW: { 1: [0, '#fff', '#fff2b0', '#ff7a3d', '#2ff3ff', '#ff2e63'], '-1': [0, '#fff', '#fff2b0', '#ff7a3d', '#c8ff3d', '#ffc21a'] }
 });
 }

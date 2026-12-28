@@ -103,10 +103,10 @@ const Duel = (() => {
   const sees = (a, b) => { const o = eye(a); for (const k of [.8, .35]) { const p = V(b.pos.x, b.pos.y+b.h*k, b.pos.z).sub(o), l = p.length(); if (ray(o, p.divideScalar(l), l) >= l-.05) return true; } return false; };
 
   function fighter(p, z, attacker) {
-    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts, p.mk || 1), hp = Math.round((k.hp + p.stars*10) * (attacker ? 1.12 : 1)), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
+    const look1 = p.look || p.mk || 1, k = Forge.fit(KIT[p.t], p.parts), hp = Math.round((k.hp + p.stars*10) * (attacker ? 1.12 : 1)), mesh = Art.piece(p.t, p.c, { stars: p.stars, set: Art.mats.duel, mk: look1 }), gun = mesh.userData.rig; scene.add(mesh);
     // The queen carries a gun in each hand; everyone else has one.
     const view = new T.Group(), flash = new T.Mesh(starG, flashM), arms = [1, -1].slice(0, p.t === 5 ? 2 : 1).map(side => { const g = Art.held(p.t, p.c, Art.mats.view, look1); g.userData.side = side; view.add(g); return g; }); view.add(flash); flash.visible = false; vm.add(view);
-    return { ...p, mk: p.mk || 1, look: look1, glow: Art.GLOW[p.c][look1], k, hp, max: hp, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: k.mag, cool: .3, rel: 0, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
+    return { ...p, mk: p.mk || 1, look: Art.digits(look1)[0], glow: Art.GLOW[p.c][Art.digits(look1)[0]], k, hp, max: hp, mesh, gun, view, flash, arms, shotN: 0, h: Art.H[p.t], eye: Art.H[p.t]-.28, pos: V(0, 0, z), vel: V(), yaw: z > 0 ? 0 : Math.PI, pitch: 0, ground: true, step: 0, mag: k.mag, cool: .3, rel: 0, cd: 0, dash: 0, vanish: 0, shield: 0, leap: 0, air: 0, bob: 0, kick: 0, recoil: 0, zoom: 0, hurt: 0, attacker, dealt: 0,
       in: { mx: 0, my: 0, dy: 0, dp: 0, fire: false, jump: false, abil: false, aim: false, reload: false }, brain: { t: 0, see: 0, ex: 0, ey: 0, tx: 0, ty: 0, side: 1, sw: 0, burst: 0, path: null, last: null } };
   }
 
@@ -117,7 +117,7 @@ const Duel = (() => {
     const era = D.era = Math.max(0, Art.ERA_PALS.findIndex(e => e.includes(cfg.pal))); for (const m of [WALL[2], WALL[3], WALL[4]]) { const u = m.userData.u; u.uLit.value.set(pal.block); u.uShade.value.set(pal.shade); u.uGlow.value.set(pal.glow || pal.acc); } M.acc.userData.u.uMin.value = era > 2 ? 1 : 0;
     sky.userData.set(pal); buildMap(MAPS[cfg.map], era);
     // The arena is one square of the real board, so the rest of the game towers around it.
-    const f0 = cfg.sq & 7, r0 = cfg.sq >> 3; board.position.x = (3.5-f0)*SQ; board.position.z = (r0-3.5)*SQ; M.board.userData.u.uOff.value.set(f0 - .5 + 1, 7 - r0 + .5);
+    const f0 = cfg.sq & 7, r0 = cfg.sq >> 3, bx = cfg.box || [0, 7, 0, 7]; board.scale.set((bx[1]-bx[0]+1)/8, 1, (bx[3]-bx[2]+1)/8); board.position.x = ((bx[0]+bx[1])/2-f0)*SQ; board.position.z = (r0-(bx[2]+bx[3])/2)*SQ; M.board.userData.u.uOff.value.set(f0 - .5 + 1, 7 - r0 + .5);
     D.statues = new T.Group(); scene.add(D.statues);
     for (const s of cfg.statues) { const p = Art.piece(s.t, s.c, { stars: s.stars, shadow: false, mk: s.mk }); p.scale.setScalar(17); p.position.set(((s.sq & 7)-f0)*SQ, -.2, (r0-(s.sq >> 3))*SQ); D.statues.add(p); }
     D.f = [fighter(cfg.bone, 12, cfg.attacker === 1), fighter(cfg.inkp, -12, cfg.attacker === -1)];
@@ -154,7 +154,7 @@ const Duel = (() => {
   function finish(w) {
     const l = w.foe; D.over = true; D.winner = w; D.endT = 0; D.scale = .22; l.hp = 0; l.mesh.visible = false; l.dead = true;
     const c = V(l.pos.x, l.pos.y+l.h*.5, l.pos.z), cols = l.c > 0 ? [Art.BONE, '#ffd9b0', pal.shade] : [Art.INK, pal.ink, '#ffe14a'];
-    bits.burst(c, cols, 80, 8, .2, 14, 1.8); bits.burst(c, ['#ffd23a', '#fff2b0', '#d98a1a'], 26, 6, .15, 11, 2.6); boom(c, 3.2, pal.acc); fx('kill', w);
+    bits.burst(c, cols, 80, 8, .2, 14, 1.8); bits.burst(c, ['#ffd23a', '#fff2b0', '#d98a1a'], 26, 6, .15, 11, 2.6); boom(c, 2, pal.acc); fx('kill', w);
   }
 
   // ---- online: what we tell the other phone, and what we do with what it tells us
@@ -352,7 +352,7 @@ const Duel = (() => {
     gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; gl.autoClear = false; gl.setScissorTest(false); gl.setViewport(0, 0, W, H); gl.clear();
     gl.setScissorTest(views.length > 1);
     for (const v of views) {
-      const f = v.f, asp = v.w/v.h, base = asp > 1.3 ? 62 : asp > .8 ? 74 : 84, live = !f.dead; cam.fov = base*(1-f.zoom*(f.t === 3 ? .62 : .3)); cam.aspect = asp;
+      const f = v.f, asp = v.w/v.h, base = asp > 1.3 ? 62 : asp > .8 ? 74 : 78, live = !f.dead; cam.fov = base*(1-f.zoom*(f.t === 3 ? .62 : .3)); cam.aspect = asp;
       const o = eye(f), sh = D.shake[f.c] = (D.shake[f.c] || 0)*Math.exp(-dt*7); cam.rotation.order = 'YXZ';
       if (D.over) { // orbit the survivor, whoever is watching
         const w = D.winner, a = w.yaw+Math.PI+.5+D.endT*.55, r = 4.4; const c = V(w.pos.x, w.pos.y+w.h*.62, w.pos.z), d = V(-Math.sin(a), .26, -Math.cos(a)).normalize(), t = Math.min(r, ray(c, d, r+.4)-.4); if (D.endT > .55 || f.dead) { cam.position.copy(c).addScaledVector(d, Math.max(1.4, t)); cam.fov = asp > 1.3 ? 48 : 62; cam.up.set(0, 1, 0); cam.lookAt(c); f.third = true; } else { cam.position.copy(o); cam.rotation.set(f.pitch, f.yaw, 0); }
@@ -362,8 +362,8 @@ const Duel = (() => {
       gl.setViewport(v.x, v.y, v.w, v.h); gl.setScissor(v.x, v.y, v.w, v.h); Art.res.value.set(v.w*pr, v.h*pr); gl.render(scene, cam); gl.shadowMap.needsUpdate = false;
       if (!f.third && live) {
         for (const g of D.f) g.view.visible = g === f; const z = f.zoom, r = f.rel > 0 ? Math.sin(Math.PI*Math.min(1, f.rel/f.k.rel)) : 0, tall = asp < .8;
-        const X = (tall ? .19 : .4)*(1-z), size = f.t === 4 ? .8 : f.t === 5 ? .95 : 1, last = f.shotN % 2 ? 1 : 0;
-        f.view.position.set(Math.cos(f.bob)*.014*f.sway*(1-z), (tall ? -.4 : -.38)+z*(f.t === 4 ? .08 : .2)+Math.abs(Math.sin(f.bob))*.014*f.sway-r*.22-clamp(f.vel.y, -6, 6)*.006, tall ? -1.25 : -.98); f.view.visible = !(f.t === 3 && z > .8);
+        const X = (tall ? .2 : .4)*(1-z), size = (f.t === 4 ? .8 : f.t === 5 ? .95 : 1)*(tall ? .67 : 1), last = f.shotN % 2 ? 1 : 0;
+        f.view.position.set(Math.cos(f.bob)*.014*f.sway*(1-z), (tall ? -.44 : -.38)+z*(f.t === 4 ? .08 : tall ? .28 : .2)+Math.abs(Math.sin(f.bob))*.014*f.sway-r*.22-clamp(f.vel.y, -6, 6)*.006, tall ? -1.32 : -.98); f.view.visible = !(f.t === 3 && z > .8);
         f.arms.forEach((a, i) => { const k = f.arms.length < 2 || i === last ? f.kick : 0, side = a.userData.side; a.position.set(f.arms.length > 1 ? side*Math.max(X, tall ? .2 : .24) : X, 0, k*.12); a.scale.setScalar(size); a.rotation.set(.1*(1-z)+k*.13-r*.7, side*.13*(1-z), r*.4*side); });
         const m = f.arms[f.arms.length > 1 ? last : 0]; const M1 = Art.MUZZLE[f.t]*size+.03; f.flash.position.set(m.position.x-Math.sin(m.rotation.y)*M1, (f.t === 4 ? 0 : .09)+Math.sin(m.rotation.x)*M1, m.position.z-M1);
         f.flash.visible = f.flashT > 0; f.flash.rotation.z = Math.random()*6; f.flash.scale.setScalar(f.k.dmg > 25 || f.k.pel ? 1.5 : .8);

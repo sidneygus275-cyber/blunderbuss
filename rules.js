@@ -4,7 +4,13 @@
 const Rules = (() => {
   // 1 pawn, 2 knight, 3 bishop, 4 rook, 5 queen, 6 king. Positive = Bone (moves first), negative = Ink.
   // Square = rank * 8 + file, rank 0 is Bone's home row.
-  const fromFen = f => { const b = new Array(64).fill(0); f.split('/').forEach((row, i) => { let x = 0; for (const ch of row) { if (+ch) x += +ch; else { const v = 'pnbrqk'.indexOf(ch.toLowerCase())+1; b[(7-i)*8+x++] = ch < 'a' ? v : -v; } } }); const at = (sq, v) => b[sq] === v; return { b, turn: 1, ep: -1, castle: (at(4,6) && at(7,4) ? 1 : 0)|(at(4,6) && at(0,4) ? 2 : 0)|(at(60,-6) && at(63,-4) ? 4 : 0)|(at(60,-6) && at(56,-4) ? 8 : 0) }; };
+  // A board drawn with fewer rows or columns is centred on the 8x8 grid, and "box" marks its edges.
+  const FULL = [0, 7, 0, 7];
+  const fromFen = f => {
+    const rows = f.split('/').map(r => r.replace(/\d/g, d => '.'.repeat(+d))), h = rows.length, w = rows[0].length, f0 = (8-w) >> 1, r0 = (8-h) >> 1, b = new Array(64).fill(0), at = (sq, v) => b[sq] === v;
+    rows.forEach((row, i) => [...row].forEach((ch, x) => { if (ch !== '.') { const v = 'pnbrqk'.indexOf(ch.toLowerCase())+1; b[(r0+h-1-i)*8+f0+x] = ch < 'a' ? v : -v; } }));
+    const small = w < 8 || h < 8; return { b, turn: 1, ep: -1, box: small ? [f0, f0+w-1, r0, r0+h-1] : null, castle: small ? 0 : (at(4,6) && at(7,4) ? 1 : 0)|(at(4,6) && at(0,4) ? 2 : 0)|(at(60,-6) && at(63,-4) ? 4 : 0)|(at(60,-6) && at(56,-4) ? 8 : 0) };
+  };
   const KN = [[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
   const DG = [[1,1],[1,-1],[-1,1],[-1,-1]], ST = [[1,0],[-1,0],[0,1],[0,-1]], ALL = DG.concat(ST);
   const start = () => {
@@ -30,21 +36,21 @@ const Rules = (() => {
     return false;
   };
   const moves = (s) => {
-    const out = [], { b, turn } = s;
+    const out = [], { b, turn } = s, [F0, F1, R0, R1] = s.box || FULL;
     const add = (from, to, cap = -1, x) => out.push(Object.assign({ from, to, cap }, x));
     for (let sq = 0; sq < 64; sq++) {
       const p = b[sq] * turn;
       if (p <= 0) continue;
       const r = sq >> 3, f = sq & 7;
       if (p === 1) {
-        const n = r + turn, last = n === 0 || n === 7;
+        const n = r + turn, last = n === R0 || n === R1; if (n < R0 || n > R1) continue;
         const put = (to, cap) => { if (last) for (const promo of [5,2,4,3]) add(sq, to, cap, { promo }); else add(sq, to, cap); };
         if (!b[n*8+f]) {
           put(n*8+f, -1);
-          if (r === (turn > 0 ? 1 : 6) && !b[(n+turn)*8+f]) add(sq, (n+turn)*8+f, -1, { dbl: 1 });
+          if (R1-R0 > 5 && r === (turn > 0 ? R0+1 : R1-1) && !b[(n+turn)*8+f]) add(sq, (n+turn)*8+f, -1, { dbl: 1 });
         }
         for (const d of [-1,1]) {
-          if (f+d < 0 || f+d > 7) continue;
+          if (f+d < F0 || f+d > F1) continue;
           const to = n*8+f+d;
           if (b[to]*turn < 0) put(to, to);
           else if (to === s.ep && b[r*8+f+d] === -turn) add(sq, to, r*8+f+d);
@@ -55,7 +61,7 @@ const Rules = (() => {
       for (const [a,c] of p === 2 ? KN : p === 3 ? DG : p === 4 ? ST : ALL)
         for (let i = 1; i < (slide ? 8 : 2); i++) {
           const rr = r+a*i, ff = f+c*i;
-          if (rr < 0 || rr > 7 || ff < 0 || ff > 7) break;
+          if (rr < R0 || rr > R1 || ff < F0 || ff > F1) break;
           const to = rr*8+ff, q = b[to]*turn;
           if (q > 0) break;
           add(sq, to, q ? to : -1);
@@ -82,7 +88,7 @@ const Rules = (() => {
       b[m.to] = m.promo ? m.promo * s.turn : p;
       if (m.rook) { b[m.rook[1]] = b[m.rook[0]]; b[m.rook[0]] = 0; }
     }
-    return { b, turn: -s.turn, castle, ep: m.dbl ? (m.from + m.to) / 2 : -1 };
+    return { b, turn: -s.turn, castle, box: s.box, ep: m.dbl ? (m.from + m.to) / 2 : -1 };
   };
   const king = (s, c) => s.b.indexOf(6*c);
 
@@ -90,7 +96,7 @@ const Rules = (() => {
   const POW = [0, 1, 1.3, 1.35, 1.45, 2.4, 1.5];
   const odds = (a, d) => { const x = POW[Math.abs(a)] * 1.12, y = POW[Math.abs(d)]; return x / (x + y); };
   const evalFor = (b, turn) => {
-    let v = 0;
+    let v = 0; const K = [b.indexOf(-6), b.indexOf(6)]; // the king each side is hunting
     for (let sq = 0; sq < 64; sq++) {
       const p = b[sq]; if (!p) continue;
       const c = p > 0 ? 1 : -1, t = p * c, r = c > 0 ? sq >> 3 : 7 - (sq >> 3), f = sq & 7;
@@ -101,6 +107,7 @@ const Rules = (() => {
       else if (t === 4) q += r === 6 ? 18 : 0;
       else if (t === 5) q += mid*3;
       else q += r === 0 ? (f > 5 || f < 3 ? 30 : 0) : -r*22;
+      if (t > 1 && t < 6) { const k = K[c > 0 ? 0 : 1]; if (k >= 0) q += (7-Math.max(Math.abs((k & 7)-f), Math.abs((k >> 3)-(sq >> 3))))*(t === 5 ? 7 : 5); }
       v += q * c;
     }
     return v * turn;
@@ -122,16 +129,19 @@ const Rules = (() => {
     return best;
   };
   // Picks a move a little at a time so the picture never freezes while it thinks.
-  const think = async (s, level, pause) => {
-    const depth = [0, 1, 2][level], noise = [90, 22, 4][level], limit = [300, 600, 1500][level];
+  // ply and past keep a game from stalling: the longer it runs the more it wants a fight, and it won't just undo its last move.
+  const think = async (s, level, pause, ply = 0, past = null) => {
+    const nerve = 85+Math.max(0, ply-10)*9;
+    const depth = [0, 1, 2][level]+(s.box && level < 2 ? 1 : 0), noise = (s.box ? [45, 16, 4] : [90, 22, 4])[level], limit = [300, 600, 1500][level];
     const now = () => performance.now(), t0 = now();
     let best = null, bv = -1e9, slice = t0;
     for (const m of order(s, moves(s))) {
       let v = -search(apply(s, m), depth, -1e9, 1e9);
       if (m.cap >= 0) { // a capture is a gamble: weigh both endings, plus a small taste for a fight
         const p = odds(s.b[m.from], s.b[m.cap]);
-        v = 45 + p * v - (1-p) * search(apply(s, m, false), depth, -1e9, 1e9);
+        v = nerve + p * v - (1-p) * search(apply(s, m, false), depth, -1e9, 1e9);
       }
+      if (past && m.from === past[1] && m.to === past[0]) v -= 70;
       v += (Math.random() - .5) * noise;
       if (v > bv) { bv = v; best = m; }
       if (now() - slice > 7) { await pause(); slice = now(); }

@@ -34,6 +34,7 @@ button.go{background:var(--ink);color:var(--cream)}
 #title>*{pointer-events:auto}
 #title h1{margin:0;font-size:min(18cqw,13cqh);transform:rotate(-4deg);transform-origin:0 100%;padding-top:.15em}
 #title h1 span{display:block}#title h1 span+span{margin-left:1.05em}
+.fg{display:flex;align-items:center;justify-content:center;gap:9px}
 .menu{display:grid;gap:10px;width:100%;max-width:440px;margin:0 auto}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--cream)}
@@ -47,7 +48,7 @@ button.go{background:var(--ink);color:var(--cream)}
     <button id="resume" class="go wide" hidden>Continue your game</button>
     <button id="playWar" class="hot wide">The Long War</button>
     <div class="row"><button id="playNet">Play online</button><button id="playBot">Quick game</button></div>
-    <div class="row"><button id="openForge">The Forge <b class="sc" id="scT"></b></button><button id="playTwo">Two players</button></div>
+    <div class="row"><button id="openForge" class="fg">Forge <b class="sc" id="scT"></b></button><button id="playTwo">Two players</button></div>
     <div class="row"><button id="openHow">How to play</button><button id="openSet">Settings</button></div>
   </div>
 </section>
@@ -99,15 +100,15 @@ button.go{background:var(--ink);color:var(--cream)}
 <div id="huds"></div>
 
 <style>
-#vs{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr;background:var(--ink);gap:6px;overflow:hidden}
-#vs>div{display:flex;align-items:center;justify-content:center;gap:16px;padding:20px;position:relative}
-#vs .f{background:var(--red)}#vs .m{background:var(--gold)}#vs .turn{transform:rotate(180deg)}
-#vs svg{width:min(36cqw,30cqh);height:min(36cqw,30cqh);flex:none}
-#vs h2{margin:0;font-size:min(11cqw,46px)}#vs p{margin:6px 0 0;font-weight:700;font-size:17px;max-width:21ch}#vs em{font-style:normal;font-weight:900;font-size:15px;background:var(--cream);border:3px solid var(--ink);border-radius:9px;padding:2px 9px;display:inline-block;margin-top:9px}
-@container (min-aspect-ratio:1.2){#vs{grid-template:1fr/1fr 1fr}#vs .m{order:-1}}
+#vs{position:absolute;inset:0;display:grid;grid-template-rows:1fr 1fr;gap:6px;overflow:hidden}
+#vs>div{display:flex;flex-direction:column;justify-content:center;gap:9px;padding:18px;width:52%}
+#vs .f{justify-self:start;padding-top:calc(var(--st) + 18px)}#vs .m{justify-self:end}#vs .turn{transform:rotate(180deg);justify-self:end}
+#vs h2{margin:0;font-size:min(10.500cqw,46px)}#vs p{margin:0;font-weight:700;font-size:17px;line-height:1.3}#vs em{font-style:normal;font-weight:900;font-size:15px;background:var(--cream);border:3px solid var(--ink);border-radius:9px;padding:2px 9px;width:fit-content}
+@container (min-aspect-ratio:1.2){#vs{grid-template:1fr/1fr 1fr}#vs .m{order:-1;justify-self:end;width:46%}#vs .f{justify-self:start;width:46%}#vs h2{font-size:min(5cqw,46px)}}
 #wipe{position:absolute;inset:0;background:var(--ink);clip-path:circle(0 at 50% 50%);pointer-events:none}
 .veil{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(circle,var(--ink) 32%,transparent 36%) 0 0/9px 9px,rgb(23 18 31/.35);overflow:auto;touch-action:pan-y}
 .card{background:var(--cream);border:4px solid var(--ink);border-radius:20px;padding:20px;width:100%;max-width:440px;display:grid;gap:12px;max-height:calc(100cqh - 32px);overflow:auto;touch-action:pan-y}
+@container (max-aspect-ratio:1.2){.veil{place-items:end center;padding:0}.card{max-width:600px;border-radius:26px 26px 0 0;border-bottom:0;padding:20px 18px calc(var(--sb) + 18px);max-height:90cqh}}
 .card h2{font:400 28px/1.1 var(--big);margin:0}.card p{margin:0}.card ul{margin:0;padding-left:1.1em;display:grid;gap:7px}
 .set{display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:700}.set .seg{flex:0 0 190px}
 input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
@@ -119,7 +120,7 @@ input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
 <section id="vs" hidden></section>
 
 <div class="veil" id="how" hidden><div class="card" role="dialog" aria-label="How to play"><h2>How to play</h2>
-  <ul><li>Move with normal chess rules. Tap a piece, then a marked square.</li><li>Capturing starts a duel. If the attacker survives, it takes the square. If the defender survives, it stays put and the attacker is gone.</li><li>Every piece that shatters drops scrap. Spend it in the Forge. All three parts at one level make the next Mark, with a new weapon and a new trick.</li><li>Online and two-player duels are always even: your weapons show, but upgrades don't count.</li><li>Attackers start with 12% more health.</li><li>Every duel a piece wins gives it a gold ring: 10 more health, up to three rings.</li><li>There's no checkmate. Kings can be attacked at any time, and they shoot back. Kill the enemy king to win.</li><li>In a duel: left thumb moves, right thumb aims. Auto-fire shoots when you're lined up.</li><li>Online, both of you need this game open. If someone drops, the game waits, and an unfinished duel is replayed.</li></ul>
+  <ul><li>Move with normal chess rules. Tap a piece, then a marked square.</li><li>Capturing starts a duel. If the attacker survives, it takes the square. If the defender survives, it stays put and the attacker is gone.</li><li>Every piece that shatters drops scrap. Spend it in the Forge. Each piece has a gun, armor and a trick to upgrade, and every upgrade changes how it looks and fights.</li><li>Online and two-player duels are always even: your weapons show, but upgrades don't count.</li><li>Attackers start with 12% more health.</li><li>Every duel a piece wins gives it a gold ring: 10 more health, up to three rings.</li><li>There's no checkmate. Kings can be attacked at any time, and they shoot back. Kill the enemy king to win.</li><li>In a duel: left thumb moves, right thumb aims. Auto-fire shoots when you're lined up.</li><li>Online, both of you need this game open. If someone drops, the game waits, and an unfinished duel is replayed.</li></ul>
   <div id="kits"></div><button class="go" data-close>Got it</button></div></div>
 
 <div class="veil" id="set" hidden><div class="card" role="dialog" aria-label="Settings"><h2>Settings</h2>
@@ -138,21 +139,37 @@ input[type=range]{width:190px;height:44px;accent-color:var(--ink)}
 <style>
 .sc{display:inline-flex;align-items:center;gap:5px;font:400 16px/1 var(--big);white-space:nowrap}.sc::before{content:"";width:17px;height:17px;background:var(--gold);border:2.500px solid var(--ink);clip-path:none;transform:rotate(14deg);border-radius:3px 7px 3px 6px}
 #bui .sc,#forge .bar1 .sc{background:var(--cream);border:3px solid var(--ink);border-radius:12px;padding:8px 11px}
-.wide2{max-width:560px}#warList{display:grid;gap:9px}#warList h3{font:400 19px/1 var(--big);margin:12px 0 0}#warList button{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px 13px}
-#warList button i{font:400 24px/1 var(--big);font-style:normal}#warList button:disabled{opacity:.45;cursor:default}#warList .next{background:var(--gold)}.pips{display:flex;gap:3px}.pips s{width:14px;height:14px;border-radius:50%;border:2.500px solid var(--ink)}.pips s.y{background:var(--ink)}
+.wide2{max-width:560px}#war{isolation:isolate;position:absolute;inset:0;background:var(--ink);overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain}
+#wmap{position:relative;margin:0 auto;overflow:hidden}#wmap .band{position:absolute;left:0;right:0;border-top:5px solid var(--ink);overflow:hidden}
+#wmap .band::before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;left:max(24%,calc(50% - 170px));top:58%;translate:-50% -50%;background:var(--sun)}#wmap .band::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,var(--dot) 26%,transparent 30%) 0 0/11px 11px;-webkit-mask:linear-gradient(transparent 45%,#000);mask:linear-gradient(transparent 45%,#000)}
+#wmap .band h3{position:absolute;margin:0;font-size:min(10.500cqw,54px);z-index:1;top:16px}#wmap .band h3{right:max(14px,calc(50% - 300px))}
+#wmap svg.path{position:absolute;top:0;left:50%;translate:-50% 0;pointer-events:none}
+.node{position:absolute;translate:-50% -50%;width:116px;height:116px;min-height:0;padding:0;border-radius:50%;border:5px solid var(--ink);background:var(--cream);z-index:2;overflow:visible}.node canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.node b{position:absolute;left:-7px;top:-7px;min-width:38px;height:38px;border-radius:19px;border:4px solid var(--ink);background:var(--cream);display:grid;place-items:center;font:400 19px/1 var(--big)}
+.node .nm{position:absolute;left:50%;top:calc(100% - 8px);translate:-50% 0;background:var(--cream);border:3px solid var(--ink);border-radius:10px;padding:3px 10px;font-weight:900;font-size:15px;line-height:1.25;white-space:nowrap}.node .pips{position:absolute;right:-8px;top:-3px;flex-direction:column;gap:2px}.node .pips s{background:var(--cream);width:17px;height:17px}.node .pips s.y{background:var(--gold)}
+.node:disabled{width:74px;height:74px;cursor:default;background:rgb(23 18 31/.5);border-color:rgb(23 18 31/.75)}.node:disabled b{position:static;margin:auto;background:none;border:0;color:var(--cream);font-size:25px}
+.node.next{width:150px;height:150px;background:var(--gold);box-shadow:0 0 0 7px var(--gold),0 0 0 12px var(--ink)}.node.next .nm{background:var(--gold);font-size:17px;top:calc(100% + 1px)}
+@media (prefers-reduced-motion:no-preference){.node.next{animation:bob 1.6s ease-in-out infinite}}@keyframes bob{50%{transform:scale(1.045)}}
+#wtop{position:sticky;top:0;z-index:5;height:0}#wtop>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(var(--st) + 10px) calc(var(--sr) + 12px) 0 calc(var(--sl) + 12px)}#wtop button{min-height:48px;padding:8px 15px;display:flex;align-items:center;gap:9px}
+#story{position:absolute;left:14px;right:14px;z-index:3;background:var(--cream);border:4px solid var(--ink);border-radius:18px;padding:13px 16px;font-size:16px;line-height:1.45;margin:0 auto;max-width:520px}
+.bhead{display:flex;gap:14px;align-items:center}.bhead canvas{position:static;width:104px;height:104px;flex:none;border-radius:20px;border:4px solid var(--ink)}.bhead h2{margin:0}.bhead span{font-weight:900;font-size:15px}.pips{display:flex;gap:3px}.pips s{width:14px;height:14px;border-radius:50%;border:2.500px solid var(--ink)}.pips s.y{background:var(--ink)}
 .tale{font-size:17px;line-height:1.5;border-left:0}.goals{font-size:15px;display:grid;gap:5px;list-style:none;padding:0!important}.goals li{display:flex;gap:8px;align-items:center}
 #forge{position:absolute;inset:0;pointer-events:none}#forge>*{pointer-events:auto}.bar1{position:absolute;left:calc(var(--sl) + 12px);right:calc(var(--sr) + 12px);top:calc(var(--st) + 10px);display:flex;justify-content:space-between;align-items:center;pointer-events:none!important}.bar1>*{pointer-events:auto}.bar1 button{min-height:48px;padding:9px 16px}
 #fpan{position:absolute;left:0;right:0;bottom:0;height:52cqh;background:var(--cream);border-top:4px solid var(--ink);border-radius:22px 22px 0 0;padding:12px 14px calc(var(--sb) + 14px);overflow:auto;touch-action:pan-y;display:grid;gap:10px;align-content:start}
 #ftabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#ftabs button{padding:3px;min-height:50px;position:relative;display:grid;place-items:center}#ftabs svg{width:34px;height:34px}#ftabs button[aria-pressed=true]{background:var(--gold)}#ftabs button.up::after{content:"";position:absolute;right:-5px;top:-5px;width:14px;height:14px;border-radius:50%;background:var(--red);border:3px solid var(--ink)}
 #fname{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#fname h2{font:400 24px/1.1 var(--big);margin:0}#fname span{font-weight:900;font-size:15px;white-space:nowrap}
-#fparts{display:grid;gap:7px}#fparts button{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;text-align:left;padding:8px 13px;min-height:52px}#fparts button small{display:block;font-weight:500;font-size:14px}#fparts button:disabled{background:#efe4cf;cursor:default}#fparts .ok{background:var(--gold)}
+#fslots{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#fslots button{padding:7px 4px;min-height:58px;display:grid;gap:5px;justify-items:center;font-size:16px;position:relative}#fslots button[aria-pressed=true]{background:var(--ink);color:var(--cream)}#fslots .pips s{width:12px;height:12px}#fslots [aria-pressed=true] .pips s{border-color:var(--cream)}#fslots [aria-pressed=true] .pips s.y{background:var(--gold)}
+#fcard h2{font:400 23px/1.12 var(--big);margin:0}#fcard p{margin:4px 0 0;font-size:16px;line-height:1.35;font-weight:500}#fcard{display:grid;gap:9px}
+.stat{display:grid;grid-template-columns:86px 1fr 104px;gap:9px;align-items:center;font-weight:700;font-size:15px}.stat i{display:block;height:15px;border:3px solid var(--ink);border-radius:8px;background:#e8dcc4;position:relative;overflow:hidden}.stat i u{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}.stat i u+u{background:var(--gold);border-left:3px solid var(--ink)}.stat span{text-align:right;font-weight:900;white-space:nowrap}.stat em{font-style:normal;color:#b3310f}
+#fbuy{display:flex;justify-content:center;align-items:center;gap:11px;font-size:19px;min-height:58px}#fbuy.go .sc{color:var(--gold)}#fbuy:disabled{background:#e8dcc4;color:var(--ink);cursor:default;opacity:1}
+.fl{position:absolute;z-index:1;background:var(--cream);border:3px solid var(--ink);border-radius:9px;padding:2px 10px;font-weight:900;font-size:15px;pointer-events:none!important}.fl.n{background:var(--gold)}
 #fperk{margin:0;font-size:15px;padding-left:1.1em;display:grid;gap:3px}#fperk .off{opacity:.55}#ftale{display:grid;gap:9px;font-size:16px;line-height:1.45}#ftale p{margin:0}#fpan h3{font:400 17px/1 var(--big);margin:6px 0 0}
 #fpop{position:absolute;left:0;right:0;top:calc(var(--st) + 74px);text-align:center;font-size:34px;opacity:0;pointer-events:none!important}
 @container (min-aspect-ratio:1.2){#fpan{left:auto;top:0;height:auto;width:52cqw;border:0;border-left:4px solid var(--ink);border-radius:22px 0 0 22px;padding-top:calc(var(--st) + 14px)}.bar1{right:calc(52cqw + 12px)}#fpop{right:52cqw}}
 </style>
-<div class="veil" id="war" hidden><div class="card wide2" role="dialog" aria-label="The Long War"><h2>The Long War</h2><p class="tale" id="warOpen"></p><div id="warList"></div><button data-close>Back</button></div></div>
-<div class="veil" id="brief" hidden><div class="card wide2" role="dialog" aria-label="Battle briefing"><h2 id="brA"></h2><p class="tale" id="brB"></p><ul class="goals" id="brC"></ul><button class="go" id="brGo">March</button><button data-close>Not yet</button></div></div>
-<section id="forge" hidden><div class="bar1"><button id="fback">Back</button><b class="sc" id="scF"></b></div><div id="fpop" class="pop"></div><div id="fpan"><div id="ftabs" role="group" aria-label="Choose a piece"></div><div id="fname"><h2></h2><span></span></div><div id="fparts"></div><h3>What the Marks teach</h3><ul id="fperk"></ul><h3>The Record</h3><div id="ftale"></div></div></section>
+<section id="war" class="scr" hidden><div id="wtop"><div><button id="wback">Back</button><button id="wforge">Forge <b class="sc" id="scW"></b></button></div></div><div id="wmap"></div></section>
+<div class="veil" id="brief" hidden><div class="card wide2" role="dialog" aria-label="Battle briefing"><div class="bhead"><canvas id="brP"></canvas><div><span id="brE"></span><h2 id="brA"></h2></div></div><p class="tale" id="brB"></p><ul class="goals" id="brC"></ul><button class="go" id="brGo">March</button><button data-close>Not yet</button></div></div>
+<section id="forge" hidden><div class="bar1"><button id="fback">Back</button><b class="sc" id="scF"></b></div><span class="fl" id="flA">Now</span><span class="fl n" id="flB">Next</span><div id="fpop" class="pop"></div><div id="fpan" class="scr"><div id="ftabs" role="group" aria-label="Choose a piece"></div><div id="fname"><h2></h2><span></span></div><div id="fslots" role="group" aria-label="What to upgrade"></div><div id="fcard"></div><button id="fbuy"></button><h3>The Record</h3><div id="ftale"></div></div></section>
 
 <style>
 input[type=text]{font:700 17px "Zen Kaku Gothic New",system-ui,sans-serif;width:100%;height:52px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);padding:0 14px;user-select:text;-webkit-user-select:text}
@@ -176,7 +193,7 @@ input[type=text]{font:700 17px "Zen Kaku Gothic New",system-ui,sans-serif;width:
 
 <div class="veil" id="promo" hidden><div class="card" role="dialog" aria-label="Promote your pawn"><h2>Promote your pawn</h2><div class="row" id="promoRow"></div></div></div>
 
-<div class="veil" id="over" hidden><div class="card" role="dialog" aria-label="Game over"><h2 id="ovA"></h2><p id="ovB"></p><p class="tale" id="ovL" hidden></p><ul class="goals" id="ovS" hidden></ul><p id="ovC" style="font-weight:700"></p><b class="sc" id="ovP" style="justify-self:start"></b><button class="hot" id="ovNext" hidden></button><button class="go" id="ovGo">Play again</button><button id="ovQuit">Title screen</button></div></div>
+<div class="veil" id="over" hidden><div class="card" role="dialog" aria-label="Game over"><h2 id="ovA"></h2><p id="ovB"></p><p class="tale" id="ovL" hidden></p><ul class="goals" id="ovS" hidden></ul><p id="ovC" style="font-weight:700"></p><b class="sc" id="ovP" style="justify-self:start"></b><button class="hot" id="ovNext" hidden></button><button id="ovForge" hidden>Spend scrap in the Forge</button><button class="go" id="ovGo">Play again</button><button id="ovQuit">Title screen</button></div></div>
 <div id="netBar" hidden></div>
 <div id="wipe"></div>
 <p id="load">Setting up the board</p>
