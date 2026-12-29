@@ -65,11 +65,19 @@ const GUNS = [null,
     ...p('hole', ...[0,1,2,3,4,5].map(i => cyl(.02, .02, .174, Math.sin(i*1.047)*.06, .08+Math.cos(i*1.047)*.06, -.115, Math.PI/2)), band(.03, 0, .115, -.694, .014)),
     ...p('wood', cut([[-.12,-.24],[-.19,-.21],[-.16,-.08],[-.11,.03],[.02,.03],[-.02,-.08],[-.06,-.22]], .08))]
 ];
+// The skill tree's weapons, final forms and items live in arsenal.js and borrow these tools.
+const cone = (r, l, x, y, z, rx = 0, ry = 0, rz = 0) => new T.ConeGeometry(r, l, fine ? 8 : 5).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
+const torus = (r, w, x, y, z, seg = 20) => new T.TorusGeometry(r, w, fine ? 7 : 5, fine ? seg*1.5|0 : seg*.8|0).translate(x, y, z);
+const EXTRA = Arsenal.models({ T, p, cut, turned, cyl, ball, box, tube, band, guard, torus, cone }), spec = (t, w) => w ? EXTRA.M[t][w] : null;
 // What each Mark bolts on. AX: barrel height, barrel radius, half width, length.
 const AX = [0, [.095,.045,.05,.44], [.1,.06,.125,.75], [.09,.034,.045,1.18], [0,.145,.15,.78], [.08,.05,.05,.5], [.115,.05,.05,.68]];
-const torus = (r, w, x, y, z, seg = 20) => new T.TorusGeometry(r, w, fine ? 7 : 5, fine ? seg*1.5|0 : seg*.8|0).translate(x, y, z);
-const UPGRADE = (t, mk) => {
-  if (mk < 2) return []; const [y, r, w, L] = AX[t], k = t === 4 ? 1.35 : 1;
+// Lances, bows and sceptres have no barrel to dress, so their parts go round the shaft: rod is [from, to] along it.
+const SHAFT = (y, [a, b], mk) => { const at = k => -(a+(b-a)*k), L = b-a; if (mk === 2) return [...p('metal', cyl(.036, .036, L*.4, .085, y, at(.5), Math.PI/2), ball(.036, .085, y, at(.3)), ball(.036, .085, y, at(.7))), ...p('trim', band(.042, .085, y, at(.4), .02), band(.042, .085, y, at(.6), .02), tube([[.085,y+.03,at(.75)],[.07,y+.08,at(.85)],[.03,y+.04,at(.95)]], .011)), ...p('glow', ball(.022, .085, y+.04, at(.5)))];
+  if (mk === 3) return [...p('metal', ...[.1,.35,.6,.85].map(k => band(.062, 0, y, at(k), L*.12))), ...p('trim', ...[.22,.48,.73].map(k => band(.068, 0, y, at(k), .018))), ...p('glow', ball(.02, 0, y+.075, at(.48)))];
+  if (mk === 4) return [...p('wood', cut([[a,-.04],[a-.03,.09],[a+L*.5,.12],[b,.07],[b,-.05]], .11, 0, y, 0, true)), ...p('glow', ...[.2,.5,.8].map(k => torus(.095, .011, 0, y, at(k))), box(.118, .014, L*.7, 0, y+.03, at(.5)))];
+  return [...p('wood', cut([[a-.02,-.05],[a-.1,.08],[a,.15],[a+L*.5,.08],[b,.03],[b-.04,-.05]], .1, 0, y, 0, true)), ...p('glow', new T.OctahedronGeometry(.04).scale(.8, .8, 1.6).translate(0, y+.17, at(.35)), torus(.1, .012, 0, y, at(.3)), torus(.125, .012, 0, y, at(.6)), torus(.15, .012, 0, y, at(.9)))]; };
+const UPGRADE = (t, mk, wp = 0) => {
+  const X = spec(t, wp); if (mk < 2) return []; if (X && X.rod) return SHAFT(X.ax[0], X.rod, mk); const [y, r, w, L] = X ? X.ax : AX[t], k = t === 4 ? 1.35 : 1;
   if (mk === 2) return [ // steam: a pressure tank, pipes and a gauge
     ...p('metal', cyl(.055*k, .055*k, L*.42, w+.075*k, y, -L*.3, Math.PI/2), ball(.055*k, w+.075*k, y, -L*.51), ball(.055*k, w+.075*k, y, -L*.09)), ...p('trim', band(.061*k, w+.075*k, y, -L*.2, .025), band(.061*k, w+.075*k, y, -L*.4, .025), tube([[w+.075*k,y+.04,-L*.45],[w+.06*k,y+.12,-L*.55],[w*.5,y+.12,-L*.66],[w*.4,y+r*.8,-L*.7]], .016*k), cyl(.05, .05, .03, -w-.02, y+r+.05, -L*.06, Math.PI/2)), ...p('glow', cyl(.036, .036, .034, -w-.02, y+r+.05, -L*.06, Math.PI/2)), ...p('wood', cyl(.014, .014, .1, -w-.02, y+r, -L*.06))];
   const side = (h0, h1) => [[L*.02,-h0],[L*.12,h1],[L*.55,h1*.92],[L*.78,h1*.45],[L*.8,-h0*.5],[L*.6,-h0]];
@@ -101,8 +109,8 @@ const limb = (a, b, r1, r2) => { const A = new T.Vector3(...a), d = new T.Vector
 const glove = (x, y, z, s = 1, side = 1) => [ball(.075*s, x, y, z, .95, 1, .95), ...[0,1,2].map(i => ball(.034*s, x-side*.03*s, y+(.045-i*.042)*s, z-.062*s, 1.5, .8, .9)), ball(.03*s, x-side*.05*s, y+.07*s, z-.01*s, .8, .8, 1.7)];
 const arm = (sh, el, h, s = 1, side = 1) => [...p('skin', ball(.085*s, ...sh), limb(sh, el, .062*s, .052*s), ball(.055*s, ...el), limb(el, h, .052*s, .046*s), ...glove(...h, s, side)), ...p('trim', (() => { const k = .72, a = el.map((v, i) => v+(h[i]-v)*k), b = el.map((v, i) => v+(h[i]-v)*(k+.12)); return limb(a, b, .068*s, .072*s); })())];
 // The gadget that powers a piece's special move, clipped to the left of its gun (on top of the cannon).
-const TRICK = (t, n) => {
-  if (n < 2) return []; const [y, r, w, L] = AX[t], big = t === 4, x = big ? 0 : -(w+.075), Y = big ? r+.1 : y-.02, z = big ? -.12 : -L*.2, at = (g, dx = 0, dy = 0, dz = 0) => g.translate(x+dx, Y+dy, z+dz), k = big ? 1.5 : 1.05;
+const TRICK = (t, n, wp = 0) => {
+  if (n < 2) return []; const [y, r, w, L] = wp ? spec(t, wp).ax : AX[t], big = t === 4, x = big ? 0 : -(w+.075), Y = big ? r+.1 : y-.02, z = big ? -.12 : -L*.2, at = (g, dx = 0, dy = 0, dz = 0) => g.translate(x+dx, Y+dy, z+dz), k = big ? 1.5 : 1.05;
   const flask = (dy, l) => [...p('glow', at(cyl(.034*k, .034*k, l, 0, 0, 0, Math.PI/2), 0, dy)), ...p('trim', ...[1, 0, -1].map(q => at(cyl(.042*k, .042*k, .022, 0, 0, 0, Math.PI/2), 0, dy, q*l*.48)))];
   const arm = p('metal', at(box(big ? .05 : .09, big ? .1 : .04, .05), big ? 0 : .045, big ? -.05 : 0));
   let out; if (n === 2) out = [...arm, ...flask(0, .17*k)];
@@ -111,8 +119,9 @@ const TRICK = (t, n) => {
   else out = [...arm, ...p('glow', at(new T.OctahedronGeometry(.066*k).scale(.8, 1.55, .8), -.05*k), at(new T.TorusGeometry(.115*k, .009*k, 6, 24).rotateX(Math.PI/2), -.05*k), ...[0, 2.09, 4.18].map(a => at(new T.OctahedronGeometry(.022*k), -.05*k+Math.sin(a)*.115*k, 0, Math.cos(a)*.115*k))), ...p('trim', at(new T.TorusGeometry(.05*k, .012*k, 6, 18).rotateX(Math.PI/2), -.05*k, -.1*k))];
   out.forEach(g => g.userData.mk = n); return out;
 };
-let MK = 1, TK = 1; // the gun level and gadget level being built
-const put = (t, s, x, y, z) => { s *= 1+(MK-1)*.03; return [...GUNS[t](), ...UPGRADE(t, MK), ...TRICK(t, TK)].map(g => { const u = g.userData; g.scale(s, s, s).translate(x, y, z); g.userData = u; return g; }); };
+let MK = 1, TK = 1, WP = 0, IT = 0, FN = 0; // what's being built: gun level, gadget level, which weapon, which item, final form or not
+const HANG = (t, i) => { const a = WP ? spec(t, WP).ax : AX[t], big = t === 4, x = big ? .24 : a[2]+.045, y = big ? -.16 : a[0]-.12, z = big ? -.1 : -.02; return [...p('trim', cyl(.007, .007, .07, x, y+.05, z)), ...EXTRA.CHARM[i]().map(g => { const u = g.userData; g.scale(1.25, 1.25, 1.25).translate(x, y-.01, z); g.userData = u; return g; })]; };
+const put = (t, s, x, y, z) => { s *= 1+(MK-1)*.03; const X = spec(t, WP); return [...(X ? X.make() : GUNS[t]()), ...UPGRADE(t, MK, WP), ...TRICK(t, TK, WP), ...(FN ? X ? X.final() : EXTRA.FIRST[t]() : []), ...(IT ? HANG(t, IT) : [])].map(g => { const u = g.userData; g.scale(s, s, s).translate(x, y, z); g.userData = u; return g; }); };
 
 // How each piece carries its weapon. Origin: the middle of the body at PIVOT height, facing -Z.
 const PIVOT = [0, .72, .98, 1.02, .8, 1.02, 1.04];
@@ -134,25 +143,29 @@ const VIEW = [null,
   () => [...put(1, 1.1, 0, 0, 0), ...fore([.01,-.12,.09], [.16,-.42,.6])],
   () => [...put(2, 1, 0, 0, 0), ...fore([.0,-.04,.1], [.2,-.36,.62]), ...fore([-.04,-.01,-.32], [-.34,-.42,.2], 1.1, -1)],
   () => [...put(3, 1, 0, 0, 0), ...fore([.0,-.1,.03], [.18,-.4,.56]), ...fore([-.03,-.0,-.42], [-.34,-.42,.12], 1.05, -1)],
-  () => [...put(4, 1, 0, 0, 0), ...p('skin', turned([[.18,-.1],[.27,-.1],[.27,.06],[.23,.1],[.18,.1]], 0, 0, .0, 24)), ...p('trim', ...[0,1,2,3,4,5].map(i => ball(.026, Math.sin(i*1.047+.5)*.215, Math.cos(i*1.047+.5)*.215, -.1)))],
+  () => WP ? [...put(4, 1, 0, 0, 0), ...fore([.27,.0,.05], [.34,-.34,.62], 1.2), ...fore([-.27,.0,.05], [-.34,-.34,.62], 1.2, -1)] : [...put(4, 1, 0, 0, 0), ...p('skin', turned([[.18,-.1],[.27,-.1],[.27,.06],[.23,.1],[.18,.1]], 0, 0, .0, 24)), ...p('trim', ...[0,1,2,3,4,5].map(i => ball(.026, Math.sin(i*1.047+.5)*.215, Math.cos(i*1.047+.5)*.215, -.1)))],
   () => [...put(5, 1, 0, 0, 0), ...fore([.0,-.1,.08], [.14,-.42,.58])],
   () => [...put(6, 1, 0, 0, 0), ...fore([.0,-.12,.09], [.16,-.42,.6], 1.2)]
 ];
 const cache = {};
-const build = (kind, t, c, mk, tk = 1) => cache[kind+t+c+mk+tk] || (cache[kind+t+c+mk+tk] = (() => {
-  fine = kind === 'v' || kind === 'n'; MK = mk; TK = tk; const parts = kind === 'g' ? GEAR(t, mk) : kind === 'n' ? put(t, 1, 0, 0, 0) : (kind === 'v' ? VIEW : CARRY)[t](), g = merge(parts), lit = [], shd = [], a = new T.Color(), b = new T.Color();
-  for (const q of parts) { const slot = q.userData.slot, col = slot === 'hole' ? HOLE : PAINT[c][q.userData.mk || mk][slot], n = q.index ? q.index.count : q.attributes.position.count; if (col) { a.set(col[0]); b.set(col[1]); } else { a.setRGB(-1, 0, 0); b.setRGB(0, 0, 0); } for (let i = 0; i < n; i++) { lit.push(a.r, a.g, a.b); shd.push(b.r, b.g, b.b); } }
+const build = (kind, t, c, mk, tk = 1, wp = 0, it = 0, fn = 0) => cache[[kind, t, c, mk, tk, wp, it, fn]] || (cache[[kind, t, c, mk, tk, wp, it, fn]] = (() => {
+  fine = kind === 'v' || kind === 'n' || kind === 'i'; MK = mk; TK = tk; WP = wp; IT = it; FN = fn; const parts = kind === 'i' ? EXTRA.CHARM[t]() : kind === 'g' ? GEAR(t, mk) : kind === 'n' ? put(t, 1, 0, 0, 0) : (kind === 'v' ? VIEW : CARRY)[t](), g = merge(parts), lit = [], shd = [], a = new T.Color(), b = new T.Color();
+  for (const q of parts) { const slot = q.userData.slot, col = slot === 'hole' ? HOLE : Array.isArray(slot) ? slot : PAINT[c][q.userData.mk || mk][slot] || (slot === 'glow' ? PAINT[1][2].glow : null), n = q.index ? q.index.count : q.attributes.position.count; if (col) { a.set(col[0]); b.set(col[1]); } else { a.setRGB(-1, 0, 0); b.setRGB(0, 0, 0); } for (let i = 0; i < n; i++) { lit.push(a.r, a.g, a.b); shd.push(b.r, b.g, b.b); } }
   g.setAttribute('aLit', new T.Float32BufferAttribute(lit, 3)); g.setAttribute('aShd', new T.Float32BufferAttribute(shd, 3));
   if (kind === 'c') { g.rotateY(Math.PI); g.attributes.sn.applyMatrix4(new T.Matrix4().makeRotationY(Math.PI)); }
   return g;
 })());
-const digits = v => v < 10 ? [v, v, v] : [v/100|0, (v/10|0)%10, v%10]; // look 213 = gun 2, armor 1, gadget 3
-const rig = (kind, t, c, set, shadow, mk = 1, tk = 1) => { const g = new T.Group(), k = build(kind, t, c, mk, tk), m = new T.Mesh(k, set[c].rig); m.castShadow = shadow; m.receiveShadow = shadow; g.add(m, new T.Mesh(k, set[c].line)); return g; };
+// A piece's whole look is one number: 213 is gun 2, armor 1, gadget 3. In front of that come the weapon, the item,
+// the second trick and the final form, so 1031213 is a final-form weapon 1 with item 3.
+const digits = v => v < 10 ? [v, v, v, 0, 0, 0, 0] : [(v/100|0)%10, (v/10|0)%10, v%10, (v/1000|0)%10, (v/10000|0)%10, (v/100000|0)%10, (v/1e6|0)%10];
+const rig = (kind, t, c, set, shadow, mk = 1, d = [1,1,1,0,0,0,0]) => { const g = new T.Group(), k = build(kind, t, c, mk, ...(kind === 'g' ? [] : [d[2], d[3], d[4], d[6]])), m = new T.Mesh(k, set[c].rig); m.castShadow = shadow; m.receiveShadow = shadow; g.add(m, new T.Mesh(k, set[c].line)); return g; };
 Object.assign(Art, {
   MUZZLE, REST,
-  carried: (t, c, set, shadow, mk) => { const g = rig('c', t, c, set, shadow, digits(mk)[0], digits(mk)[2]); g.position.y = PIVOT[t]; g.rotation.x = -REST[t]; return g; },
-  held: (t, c, set, mk) => rig('v', t, c, set, false, digits(mk)[0], digits(mk)[2]),
-  digits, gunOnly: (t, c, set, look) => rig('n', t, c, set, true, digits(look)[0], digits(look)[2]), gunSpan: t => [-.3-(t === 2 ? .18 : t === 3 ? .3 : 0), [0, .46, .8, 1.24, .84, .62, .72][t]],
+  carried: (t, c, set, shadow, mk) => { const g = rig('c', t, c, set, shadow, digits(mk)[0], digits(mk)); g.position.y = PIVOT[t]; g.rotation.x = -REST[t]; return g; },
+  held: (t, c, set, mk) => rig('v', t, c, set, false, digits(mk)[0], digits(mk)),
+  digits, gunOnly: (t, c, set, look) => rig('n', t, c, set, true, digits(look)[0], digits(look)), charm: (i, set) => rig('i', i, 1, set, false),
+  muzzle: (t, w = 0) => w ? spec(t, w).muzzle : MUZZLE[t], stance: (t, w = 0) => w && spec(t, w).view || [0, 0, 0],
+  gunSpan: (t, w = 0) => w ? [-(spec(t, w).back || (t === 2 ? .5 : .34)), spec(t, w).muzzle] : [-.3-(t === 2 ? .18 : t === 3 ? .3 : 0), MUZZLE[t]],
   gear: (t, c, set, mk) => rig('g', t, c, set, false, digits(mk)[1]),
   GLOW: { 1: [0, '#fff', '#fff2b0', '#ff7a3d', '#2ff3ff', '#ff2e63'], '-1': [0, '#fff', '#fff2b0', '#ff7a3d', '#c8ff3d', '#ffc21a'] }
 });

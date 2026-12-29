@@ -40,6 +40,24 @@ const Snd = (() => {
     n => mix(.5, [osc(.34, t => 120+480*exp(-t/.05), dec(.11, .004), reed), 1.1], [filt(nz(.3, dec(.07, .004)), t => 380+900*exp(-t/.05), 2.2), 1.5], [pop(300+15*n, .16), 1]), // FOOMP
     n => mix(.1, [tok(620+70*n, .08, .7), .9], [bang(.07, 6500, 380, 2.4), .5]), // typewriter
     n => mix(.4, [bang(.34, 5600, 230, 3.2), 1], [brass(58+n, .2, 1.6), .9, .02], [bell(1900, .2), .14, .01])]; // bang with a royal blat
+  // The weapons on the skill tree, by piece and branch.
+  const hiss = (len, a, b, q, at, rel) => filt(nz(len, hump(len, at, rel)), slide(a, b, len), q), OTHER = {
+    w11: [.4, 3, n => mix(.24, [hiss(.23, 900+90*n, 420, .8, .03, .14), 1.6], [hiss(.2, 3200, 1500, 1.2, .02, .12), .5], [osc(.2, t => 90+20*sin(t*190), hump(.2, .02, .1), saw), .25])], // whoof
+    w12: [.8, 2, n => mix(.5, [osc(.3, t => 150+420*exp(-t/.04), dec(.09, .003), reed), 1.1], [pop(360+30*n, .14), .9], [filt(nz(.42, hump(.42, .1, .2)), 5200, 2), .35, .07])], // foomp, fsss
+    w21: [.8, 2, n => mix(.5, [whistle(300+40*n, 1300, .2, 0, .6), .7], [hiss(.24, 700, 3600, 1.5, .06, .12), 1.1], [boing(150, .4, .9), .45, .12])], // charge
+    w22: [.34, 3, n => mix(.11, [bang(.1, 5200, 300+20*n, 2.8), 1], [tok(480+50*n, .06, .5), .6])],
+    w31: [.26, 3, n => mix(.16, [osc(.16, t => 660+25*n+30*sin(t*170), hump(.16, .02, .07), flute), .8], [osc(.16, 990+37*n, hump(.16, .02, .07)), .4], [hiss(.15, 6200, 5200, 2, .02, .07), .3])], // hum
+    w32: [.75, 2, n => mix(.46, [boing(240+20*n, .4, 1), 1], [tok(300, .08), .6], [whistle(1500, 700, .3, .01), .3, .03])], // twang
+    w41: [1.05, 2, n => room(mix(1.3, [bell(233+6*n, 1.25), 1.2], [bell(349, .9), .5], [tok(190, .2, 1.5), .9], [bang(.18, 1600, 130, 2), .6]), .3)], // BONG
+    w42: [.8, 2, n => mix(.5, [osc(.42, t => (330+40*n)*(1+.7*min(1, t/.12))*(1+.03*sin(t*300)), hump(.42, .02, .25), saw), .35], [bars(.4, [[1870, 1, .1], [2650, .6, .07], [3900, .4, .05]], .8), .7], [hiss(.34, 2500, 5200, 3, .03, .2), .8])], // zzing
+    w51: [.55, 3, n => mix(.36, [hiss(.32, 900+100*n, 3600, 2.2, .06, .18), 1.4], [bars(.3, [[1560+80*n, 1, .09], [2480, .5, .06]], .4), .35])], // shing
+    w52: [.3, 3, n => mix(.1, [tok(1350+120*n, .06, .5), 1], [whistle(2600, 1700, .08, 0), .4])], // tick
+    w61: [.8, 2, n => mix(.6, [osc(.55, t => (180+60*t)*(1+.25*sin(t*PI2*31)), hump(.55, .03, .3), saw), .4], [bell(1200+60*n, .4), .4], [hiss(.4, 600, 2600, 1.4, .05, .25), 1])], // brrzzm
+    w62: [.95, 2, n => mix(.5, [hiss(.2, 500, 1600, 1.2, .08, .08), 1.2], [tok(260+20*n, .22, 1.5), 1.2, .17], [bang(.24, 2300, 150, 3), .9, .17])], // swing, knock
+    b1: [.6, 1, () => mix(.5, [whistle(2200, 700, .16, 0), .7], [boing(320, .3, 1), .7, .15], [hiss(.2, 3000, 900, 2, .02, .1), .6, .16])], b2: [.6, 1, () => mix(.5, ...[0, .1, .2].map((a, i) => [bars(.24, [[980+140*i, 1, .06], [2100, .5, .04]], .8), .8, a]))],
+    b3: [.55, 1, () => mix(.5, [whistle(700, 2600, .12, 0), .6], [pop(520, .1), .9, .1], [whistle(2600, 900, .16, 0), .5, .16])], b4: [.75, 1, () => mix(.6, ...[0, .1, .2].map((a, i) => [tok(300+70*i, .16, 1.3), 1, a]), [bell(1568, .3), .3, .3])],
+    b5: [.65, 1, () => mix(.6, ...[69, 73, 76, 81].map((m, i) => [brass(m, .13, 1.6), .7, i*.08]))], b6: [.65, 1, () => mix(1, ...[0, .22, .44].map((a, i) => [tok(i % 2 ? 620 : 860, .09), .9, a]), [bell(784, .6), .5, .44], [osc(.6, slide(900, 220, .6), hump(.6, .05, .3), flute), .3, .3])],
+    zap: [.3, 3, n => mix(.12, [osc(.11, t => 1700+300*n+900*sin(t*PI2*70), hump(.11, .004, .06), saw), .5], [hiss(.1, 5000, 3000, 1, .004, .06), .8])], clink: [.4, 3, n => bars(.22, [[1700+190*n, 1, .05], [2900+100*n, .6, .035], [4600, .3, .02]], .7)] };
   const crumble = (n, lo, hi, len, dull = 1) => { const o = new Float32Array(len*SR|0); for (let i = 0; i < n; i++) { const f = rr(lo, hi), a = len*.8*rnd()**1.7; lay(o, bars(.12, [[f, 1, .03*dull], [f*1.83, .5, .018*dull], [f*2.71, .3, .01]], .5), rr(.25, .8)*(1-a/len), a); } return o; };
   const fan = (ms, len, at = 0) => ms.map((m, i) => [brass(m, len, 1.5), .5, at+i*.004]);
   const R = { // name: [loudness, how many versions, recipe]
@@ -75,6 +93,7 @@ const Snd = (() => {
     wah: [.7, 1, () => mix(1.25, [brass(57, .26, 1, 1), 1.6], [brass(56, .85, 1, 1, -1.5), 1.8, .3])],
     win: [.8, 1, () => room(mix(3.1, ...[[62, 0, .12], [66, .15, .12], [69, .3, .12], [74, .45, .34], [71, .84, .12], [74, .99, .12], [76, 1.14, .3]].flatMap(([m, a, l]) => [[brass(m, l, 1.5), .7, a], [brass(m-5, l, 1.2), .4, a], [bell(mtof(m+12), .3), .16, a]]), ...fan([62, 66, 69, 74, 78, 81], 1.25, 1.55), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [bang(.1, 5200, 260, 2), .18+.03*i, 1.05+i*.06]), [filt(nz(1.4, dec(.45, .004)), 6200, .7, 'hp'), .3, 1.55]), .3)],
     lose: [.8, 1, () => mix(3, [brass(58, .36, 1, 1), 1.6], [brass(57, .36, 1, 1), 1.6, .44], [brass(56, .36, 1, 1), 1.6, .88], [brass(55, 1.45, 1, 1, -2.4), 1.9, 1.32], [boing(80, .7, .7), .3, 2.2])] };
+  Object.assign(R, OTHER);
   for (let t = 1; t < 7; t++) { for (let e = 1; e < 6; e++) R['g'+t+e] = [[0, .52, .92, .8, .95, .36, .82][t], 3, n => { const b = gun[t](n), x = age[e]; return x ? mix(max(b.length/SR, t === 5 ? .14 : .3), [b, 1], [x([0, 1, .6, 1.3, .45, 1.6, .8][t]), t === 5 ? .4 : .75, .008]) : b; }]; for (const k in cry) R[k+t] = [{ ow: .5, go: .42, ha: .5, no: .62 }[k], k === 'ow' ? 3 : 1, n => cry[k](V[t], n)]; }
   // ----- the band: walking bass, brushes, xylophone and a trumpet with a plunger in it
   const pluck = (m, len, dark) => { const f = mtof(m), n = SR/f, L = floor(n), o = new Float32Array(len*SR|0), b = filt(nz((L+2)/SR, () => 1), dark, .7, 'lp'); for (let i = 0; i < o.length; i++) o[i] = i < L ? b[i] : .996*(.5*o[i-L]+.5*(i > L ? o[i-L-1] : 0)); return osc(len, f, t => .5*exp(-t/(len*.4))).map((v, i) => v+o[i]*1.3*min(1, (len-i/SR)*20)); };
@@ -106,16 +125,17 @@ const Snd = (() => {
     if (!ac || !opt.sound || ac.state !== 'running' && ac.currentTime > 0) return; const r = R[k]; if ((live[k] || 0) > 5) return; let n = r[1] > 1 ? floor(random()*r[1]) : 0; if (r[1] > 1 && n === last[k]) n = (n+1) % r[1]; last[k] = n;
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf(k, n); s.playbackRate.value = rate*(1+(random()*2-1)*wob); g.gain.value = r[0]*vol; s.connect(g).connect(bus); live[k] = (live[k] || 0)+1; s.onended = () => live[k]--; s.start(at ? ac.currentTime+at : 0);
   }
-  let tapT = 0, hitT = 0, run = 0, yelpT = {}; const now = () => performance.now(), dig = l => Art.digits(l)[0], CLIMB = [0, 2, 4, 7, 9, 12, 14, 16];
+  let tapT = 0, hitT = 0, run = 0, yelpT = {}; const now = () => performance.now(), dig = l => Art.digits(l)[0], gunOf = (t, l) => { const w = Art.digits(l)[3]; return w ? 'w'+t+w : 'g'+t+dig(l); }, CLIMB = [0, 2, 4, 7, 9, 12, 14, 16];
   const yelp = (k, t, vol = 1, gap = 420, at = 0) => { const n = now(); if (n < (yelpT[t] || 0)) return; yelpT[t] = n+gap; play(k+t, vol, 1, at, .07); };
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend().catch(() => {}) : ac.resume().catch(() => {}); });
   return { on, bake, names: () => Object.keys(R).concat('duel', 'title'), versions: k => R[k] ? R[k][1] : 1,
     load(o) { opt = o; prep('tap', 'place', 'hop', 'wipe', 'title', 'sting', 'bell', 'step', 'hit', 'head', 'slap', 'jump', 'reload', 'ready', 'boom', 'smash', 'scrap', 'duel', 'down', 'tada', 'wah', 'clang', 'block', 'heal'); },
-    cast(...fs) { fs.forEach(f => prep('g'+f.t+dig(f.look), 'a'+f.t, 'ow'+f.t, 'go'+f.t, 'ha'+f.t, 'no'+f.t)); },
-    shot(t, v = 1, look = 1) { play('g'+t+dig(look), v, 1, 0, .045); },
+    cast(...fs) { fs.forEach(f => prep(gunOf(f.t, f.look), (Art.digits(f.look)[5] ? 'b' : 'a')+f.t, 'zap', 'clink', 'ow'+f.t, 'go'+f.t, 'ha'+f.t, 'no'+f.t)); },
+    shot(t, v = 1, look = 1) { play(gunOf(t, look), v, 1, 0, .045); },
     hit(head, foe) { const n = now(); run = n-hitT < 900 ? min(run+1, 7) : 0; hitT = n; play(head ? 'head' : 'hit', 1, 2**(CLIMB[run]/12), 0, .01); if (foe) yelp('ow', foe, .6, 700); }, // hits in a row climb a scale
     hurt(t) { play('slap'); if (t) yelp('ow', t, 1); }, block() { play('block'); }, boom(v = 1) { play('boom', v, 1, 0, .1); }, smash() { play('smash'); play('down', .3, 1.4); },
-    step() { play('step', 1, 1, 0, .1); }, jump() { play('jump'); }, dash() { play('wipe', 1.6, 1.3); play('step', 1.4, .8); }, reload() { play('reload'); }, ready() { play('ready'); }, abil(t, v = 1) { play('a'+t, v); yelp('go', t, .8*v); }, heal() { play('heal'); }, crown() { play('crown'); }, tide() { play('bubble'); }, pot() { play('tap', 1.4, .6); play('ready', .8, 1.3, .06); },
+    step() { play('step', 1, 1, 0, .1); }, jump() { play('jump'); }, dash() { play('wipe', 1.6, 1.3); play('step', 1.4, .8); }, reload() { play('reload'); }, ready() { play('ready'); }, zap(v = 1) { play('zap', v, 1, 0, .12); }, clink(v = 1) { play('clink', v, 1, 0, .1); }, pet(v = 1) { play('g11', .6*v, 1.5); }, pin(n) { play('hit', .7, 2**(CLIMB[Math.min(7, n)]/12), 0, .01); },
+    abil(t, v = 1, alt = 0) { play((alt ? 'b' : 'a')+t, v); yelp('go', t, .8*v); }, heal() { play('heal'); }, crown() { play('crown'); }, tide() { play('bubble'); }, pot() { play('tap', 1.4, .6); play('ready', .8, 1.3, .06); },
     clang() { play('clang', 1, 1, 0, .02); }, tap(up = 0) { const n = now(); if (n-tapT < 60) return; tapT = n; play('tap', 1, 1+up*.07); }, place(big) { play('place', 1, big ? .8 : 1); }, hop() { play('hop'); }, scrap() { play('scrap'); }, wipe() { play('wipe'); }, sting() { play('sting', 1, 1, 0, 0); }, bell() { play('bell', 1, 1, 0, 0); },
     kill(w, l) { play('no'+l, .9); play('down', .8, 1, .12); play('tada', 1, 1, .95, 0); play('ha'+w, .9, 1, 1.75); }, fall(w, l) { play('no'+l); play('down', .7, .8, .12); play('wah', 1, 1, .95, 0); play('ha'+w, .5, 1, 1.9); },
     grind() { play('step', 1.5, .55, 0, .12); },

@@ -2,23 +2,31 @@
 const Showcase = (() => {
   const T = THREE, scene = new T.Scene(), sky = Art.sky(), cam = new T.PerspectiveCamera(26, 1, .05, 200), bits = Art.bits(scene, 260), sun = new T.DirectionalLight(0xffffff, 1), hold = new T.Group(); sun.position.set(-.45, 1, .9); scene.add(sky, sun, hold);
   let slot = 0, t = 1, clock = 0, drag = 0, turn = 0, show = 1, shake = 0, flash = 0, pal = 0, len = 0;
-  function set(piece, s, look) { // s: 0 gun, 1 armor, 2 trick
-    if (piece !== t || s !== slot) drag = 0; t = piece; slot = s; hold.clear(); const lv = Art.digits(look)[s], e = Art.ERA_PALS[lv-1]; pal = e[t % e.length];
-    if (s === 1) { const m = Art.piece(t, 1, { mk: look, shadow: false }); m.rotation.y = 0; m.userData.rig.rotation.x = -.06; hold.add(m); len = 0; } else { const [a, b] = Art.gunSpan(t), m = Art.gunOnly(t, 1, Art.mats.army, look); m.position.z = (a+b)/2; hold.add(m); len = b-a; }
+  const span = m => new T.Box3().setFromBufferAttribute(m.children[0].geometry.attributes.position), pics = {};
+  function set(piece, s, look) { // s: 0 gun, 1 armor, 2 trick, 3 an item on its own
+    if (piece !== t || s !== slot) drag = 0; t = piece; slot = s; hold.clear(); const lv = s === 3 ? 1 : Art.digits(look)[s], e = Art.ERA_PALS[lv-1]; pal = e[t % e.length];
+    if (s === 1) { const m = Art.piece(t, 1, { mk: look, shadow: false }); m.rotation.y = 0; m.userData.rig.rotation.x = -.06; hold.add(m); len = 0; return; }
+    const m = s === 3 ? Art.charm(t, Art.mats.army) : Art.gunOnly(t, 1, Art.mats.army, look), q = span(m), z = (q.min.z+q.max.z)/2, y = (q.min.y+q.max.y)/2; m.position.set(0, -y, -z); hold.add(m); len = Math.max(q.max.z-q.min.z, (q.max.y-q.min.y)*(s === 3 ? 2.6 : 1.15));
+  }
+  // A small picture of a weapon (or of item number -piece) for the tree. Drawn in a corner of the game's canvas and copied out.
+  function thumb(gl, H, piece, look) {
+    const key = piece+'_'+look; if (pics[key]) return pics[key]; const w = 132, h = 78, pr = gl.getPixelRatio(), h2 = new T.Group(), m = piece < 0 ? Art.charm(-piece, Art.mats.army) : Art.gunOnly(piece, 1, Art.mats.army, look), q = span(m), sy = q.max.y-q.min.y, sz = q.max.z-q.min.z; m.position.set(0, -(q.min.y+q.max.y)/2, -(q.min.z+q.max.z)/2); h2.add(m); h2.rotation.set(.1, Math.PI/2+.4, 0); hold.visible = false; scene.add(h2); const was = sky.visible; sky.visible = false;
+    gl.autoClear = false; gl.shadowMap.autoUpdate = false; Art.fogR.value.set(60, 300); cam.aspect = w/h; const tv = Math.tan(cam.fov*Math.PI/360), d = Math.max(sy*.62/tv, sz*.55/(tv*cam.aspect))+.1; cam.position.set(0, 0, d); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); gl.setViewport(0, 0, w, h); gl.setScissor(0, 0, w, h); gl.setScissorTest(true); gl.setClearColor(0xffffff, 1); gl.clear(); Art.res.value.set(w*pr, h*pr); gl.render(scene, cam); gl.setScissorTest(false); gl.setClearColor(0x000000, 1);
+    const cv = document.createElement('canvas'), W = Math.round(w*pr), X = Math.round(h*pr); cv.width = W; cv.height = X; cv.getContext('2d').drawImage(gl.domElement, 0, gl.domElement.height-X, W, X, 0, 0, W, X); scene.remove(h2); hold.visible = true; sky.visible = was; return pics[key] = cv.toDataURL('image/webp', .9);
   }
   return {
-    set,
+    set, thumb,
     hit(piece, s, look) { // the hammer lands: white flash, sparks, a full spin, and the new version is there
-      set(piece, s, look); show = 0; shake = flash = 1; turn = -Math.PI*2; const p = Art.PAL[pal], k = s === 1 ? 1 : Math.max(.35, len*.42), at = new T.Vector3(0, s === 1 ? Art.H[t]*.5 : 0, 0); bits.clear();
+      set(piece, s, look); show = 0; shake = flash = 1; turn = -Math.PI*2; const p = Art.PAL[pal], k = s === 1 ? 1 : Math.max(s === 3 ? .16 : .35, len*.42), at = new T.Vector3(0, s === 1 ? Art.H[t]*.5 : 0, 0); bits.clear();
       bits.burst(at, ['#ffd23a', '#fff2b0', '#fff', p.acc], 110, 5.5*k, .075*k, 5*k, 1.1); bits.list().forEach(b => b.floor = -9);
     },
     nudge() { show = .35; turn = -.9; },
     look: dx => { drag += dx*.009; },
     update(dt) { clock += dt; turn += (0-turn)*Math.min(1, dt*4.2); show = Math.min(1, show+dt*2.4); shake *= Math.exp(-dt*7); flash *= Math.exp(-dt*5); bits.update(dt); },
     render(gl, W, H) {
-      gl.autoClear = false; gl.shadowMap.autoUpdate = false; Art.fogR.value.set(60, 300); const tall = H > W*.83, w = tall ? W : Math.round(W*.48), y = tall ? Math.round(H*.5) : 0, h = H-y, p = Art.setPal(pal), tv = Math.tan(cam.fov*Math.PI/360);
+      gl.autoClear = false; gl.shadowMap.autoUpdate = false; Art.fogR.value.set(60, 300); const tall = H > W*.83, w = tall ? W : Math.round(W*.48), y = tall ? Math.round(H*.6) : 0, h = H-y, p = Art.setPal(pal), tv = Math.tan(cam.fov*Math.PI/360);
       sky.userData.set(p); sky.userData.u.sd.value.set(0, .02, -1).normalize(); sky.userData.u.tm.value = clock; cam.aspect = w/h;
-      if (len) { hold.rotation.set(.1+Math.sin(clock*.8)*.06, Math.PI/2+.42+Math.sin(clock*.6)*.3+drag+turn, 0); const d = Math.max((len*(t === 3 ? .56 : .62))/(tv*cam.aspect), .42/tv); cam.position.set(0, .16*d/2, d); cam.lookAt(0, .035*d, 0); }
+      if (len) { hold.rotation.set(.1+Math.sin(clock*.8)*.06, Math.PI/2+.42+Math.sin(clock*.6)*.3+drag+turn, 0); const d = Math.max(len*.62/(tv*Math.min(cam.aspect, 1.25)), (slot === 3 ? .2 : .42)/tv); cam.position.set(0, .16*d/2, d); cam.lookAt(0, .035*d, 0); }
       else { hold.rotation.set(0, -.35+Math.sin(clock*.6)*.35+drag+turn, 0); const Y = Art.H[t], d = Math.max((Y*.68)/tv, .95/(tv*cam.aspect)); cam.position.set(0, Y*.62, d); cam.lookAt(0, Y*.56, 0); }
       const pop = show < 1 ? 1+Math.sin(show*Math.PI)*.22 : 1, z = cam.position.z; hold.scale.set(pop, pop, pop); cam.position.x += (Math.random()-.5)*shake*z*.03; cam.position.y += (Math.random()-.5)*shake*z*.03; cam.updateProjectionMatrix(); sky.position.copy(cam.position);
       const A = Art.mats.army[1]; A.rig.userData.u.uFlash.value = A.body.userData.u.uFlash.value = flash > .02 ? flash : 0;

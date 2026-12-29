@@ -10,12 +10,13 @@ Built for a Galaxy S24 Ultra first. It also plays on a computer with a mouse and
 
 - **The Long War**: a ten-battle story campaign on phone-shaped boards, from gunpowder to the edge of the board. Every battle has its own place, its own rule and a named boss
 - **The Forge**: shattered pieces drop scrap, which buys upgrades. Each piece's gun, armor and trick upgrade separately, and every step changes how it looks and fights
+- **Skill trees**: each piece can unlock two completely different weapons (a flamethrower, a lance, a church bell, a sawblade launcher and eight more), a final form for each, and a second trick. Eight items go on any piece. Test it opens a practice duel before you buy
 - **Living pieces**: every piece has its own walk and its own finishing move, and breaks into real chunks
 - **Smash**: a quick mode with real chess rules, check and checkmate. No duels, every capture is a finishing move
 - **Be a piece**: play from one piece's eyes on the board. If it falls, you lose
 - **Health that lasts**: every piece has a health bar on the board. Damage stays after a duel and heals 3% a move
 - **The attacker's edge**: the defender is caught reloading, and the attacker hits 20% harder. In simulated even duels the attacker wins about 62%
-- **Online play**: two people, two phones. Duels are even, so upgrades show but don't count
+- **Online play**: two people, two phones. Levels, final forms and items show but don't count. Weapons and tricks do
 - **Two players, one screen**: split screen, from opposite ends of a phone or side by side at one keyboard
 - **Quick game**: a full board against the computer
 
@@ -60,6 +61,7 @@ With two players at one keyboard, the first uses WASD and the second uses the ar
 |---|---|
 | `rules.js` | Chess rules and the computer's chess brain |
 | `art.js` | The halftone print look, palettes and piece models |
+| `arsenal.js` | The skill trees: every unlockable weapon, trick and item, and their models |
 | `armory.js` | Every gun, suit of armor and gadget, at all five levels |
 | `progress.js` | Story, campaign, scrap and upgrades |
 | `duel.js` | The shooter: arenas, weapons, bots, online duels |

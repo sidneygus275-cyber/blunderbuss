@@ -10,7 +10,7 @@ fonts = '<style>' + font('Dela Gothic One', 'dela-400.woff2', 400) + ''.join(fon
 html = re.sub(r'<link[^>]*fonts\.googleapis[^>]*>', lambda m: fonts, html)
 html = re.sub(r'<script src="https://cdnjs[^"]*three\.min\.js"></script>', lambda m: js(vendor/'three.min.js') + '\n' + js(vendor/'peerjs.min.js'), html)
 html = re.sub(r'<script src="([\w]+\.js)"></script>', lambda m: js(site/m.group(1)), html)
-left = re.findall(r'(?:src|href)="[^"#]+"', html)
+left = [x for x in re.findall(r'(?:src|href)="[^"#]+"', html) if '${' not in x] # pictures drawn by the game itself are fine
 assert not left, left
 html = html.replace('<head>', '<head>\n<!-- Blunderbuss. Includes Three.js and PeerJS (MIT) and the fonts Dela Gothic One and Zen Kaku Gothic New (SIL Open Font License). Licenses: github.com/sidneygus275-cyber/blunderbuss/tree/main/android/licenses -->', 1)
 out.write_text(html); print(out, round(len(html)/1e6, 2), 'MB')
