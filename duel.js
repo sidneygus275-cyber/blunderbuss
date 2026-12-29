@@ -289,7 +289,8 @@ const Duel = (() => {
     const e = f.foe; f.sticky = 1; if (e.dead || e.vanish > 0) { f.auto = false; return; }
     const o = eye(f), to = V(e.pos.x, e.pos.y+e.h*.58, e.pos.z).sub(o), l = to.length(), yaw = Math.atan2(-to.x, -to.z), pit = Math.asin(to.y/l), a = wrap(yaw-f.yaw), b = pit-f.pitch, off = Math.hypot(a, b);
     const vis = off < .5 && sees(f, e); f.auto = false; if (!vis) return;
-    if (off < .16) { f.sticky = .55; const g = Math.min(1, dt*(off < .09 ? 4.2 : 2.4)); f.yaw += a*g; f.pitch += b*g*.7; }
+    if (f.aid === 2 && off < .34) { const g = Math.min(1, dt*3.4); f.yaw += a*g*.8; f.pitch += b*g; } // keys alone can't look up and down
+    if (f.aid !== 0 && off < .16) { f.sticky = .55; const g = Math.min(1, dt*(off < .09 ? 4.2 : 2.4)); f.yaw += a*g; f.pitch += b*g*.7; }
     if (auto) { const d = look(f.yaw, f.pitch), h = hitBody(o, d, e, f.k.rocket ? .5 : f.k.pel ? .25 : .03); f.auto = !!h && l < Math.min(24, f.k.far*1.05); }
   }
 
@@ -325,7 +326,7 @@ const Duel = (() => {
   function update(dtReal, opt) {
     if (!D) return; const dt = Math.min(dtReal, .04) * D.scale; sky.userData.u.tm.value += dt;
     if (D.freeze > 0) D.freeze -= dt; else if (!D.over) D.t += dt;
-    for (const f of D.f) { if (f.dead) continue; if (f.remote) { ghost(f, dt); continue; } if (f.down) { f.in.fire = f.in.abil = f.in.dash = false; f.in.mx = f.in.my = 0; } if (D.freeze > 0) { f.in.mx = f.in.my = 0; f.in.abil = f.in.dash = false; } if (f.bot && !D.over && D.freeze <= 0) think(f, dt); else if (f.bot) { f.in.fire = f.in.abil = false; f.in.mx = f.in.my = 0; } if (!f.bot && !D.over && D.freeze <= 0) { assist(f, dt, opt.auto); const hand = f.in.fire; if (f.auto) f.in.fire = true; move(f, dt); f.in.fire = hand; } else move(f, dt); }
+    for (const f of D.f) { if (f.dead) continue; if (f.remote) { ghost(f, dt); continue; } if (f.down) { f.in.fire = f.in.abil = f.in.dash = false; f.in.mx = f.in.my = 0; } if (D.freeze > 0) { f.in.mx = f.in.my = 0; f.in.abil = f.in.dash = false; } if (f.bot && !D.over && D.freeze <= 0) think(f, dt); else if (f.bot) { f.in.fire = f.in.abil = false; f.in.mx = f.in.my = 0; } if (!f.bot && !D.over && D.freeze <= 0) { assist(f, dt, f.trig ?? opt.auto); const hand = f.in.fire; if (f.auto) f.in.fire = true; move(f, dt); f.in.fire = hand; } else move(f, dt); }
     for (let n = D.shots.length; n--;) {
       const s = D.shots[n], d = s.v.clone().normalize(), l = s.v.length()*dt, w = ray(s.p, d, l), e = s.by.foe, h = !e.dead && hitBody(s.p, d, e, .15); let gone = false; s.life -= dt;
       if (h && h.t < Math.min(w, l)) { s.p.addScaledVector(d, h.t); if (s.blast) explode(s); else { hurt(e, s.dmg, s.by, { from: s.by.pos }); bits.burst(s.p, [pal.acc], 6, 4, .1); } gone = true; }

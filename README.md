@@ -4,7 +4,7 @@ Chess where every capture is a shootout.
 
 You play normal chess moves. When one piece takes another, both drop into an arena and fight it out in first person. Whoever survives keeps the square.
 
-Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer browser.
+Built for a Galaxy S24 Ultra first. It also plays on a computer with a mouse and keyboard or a gamepad.
 
 ## What's in it
 
@@ -16,7 +16,7 @@ Built for a Galaxy S24 Ultra. It also runs on any recent phone or computer brows
 - **Health that lasts**: every piece has a health bar on the board. Damage stays after a duel and heals 3% a move
 - **The attacker's edge**: the defender is caught reloading, and the attacker hits 20% harder. In simulated even duels the attacker wins about 62%
 - **Online play**: two people, two phones. Duels are even, so upgrades show but don't count
-- **Two players, one phone**: split screen, from opposite ends
+- **Two players, one screen**: split screen, from opposite ends of a phone or side by side at one keyboard
 - **Quick game**: a full board against the computer
 
 In games with duels there's no checkmate. Kings can be attacked at any time, and they shoot back.
@@ -39,15 +39,20 @@ Players in a direct game can see each other's IP address, as in any peer-to-peer
 
 ## Controls
 
-| | Touch | Keyboard and mouse |
-|---|---|---|
-| Move | Left thumb | WASD |
-| Aim | Right thumb | Mouse |
-| Fire | Automatic when lined up. Turn auto-fire off for a red fire button | Click |
-| Aim down sights | Target button | Right click |
-| Dash | Double arrow button | Space |
-| Trick | Piece button | E or Shift |
-| Reload | Circle button | R |
+| | Touch | Keyboard and mouse | Gamepad |
+|---|---|---|---|
+| Move | Left thumb | WASD | Left stick |
+| Aim | Right thumb | Mouse | Right stick |
+| Fire | Automatic when lined up. Turn auto-fire off for a red fire button | Click | Right trigger |
+| Aim down sights | Target button | Hold right click | Left trigger |
+| Dash | Double arrow button | Space | A or B |
+| Trick | Piece button | E, Q or Shift | Y, LB or RB |
+| Reload | Circle button | R | X |
+| Pause | Pause button | P, or Esc | Start |
+
+F is full screen. If the browser won't let the game hold the mouse, aim with the pointer and push it to the edge of the window to keep turning.
+
+With two players at one keyboard, the first uses WASD and the second uses the arrow keys: up and down walk, left and right turn, comma and period sidestep, Enter dashes, right Shift is the trick and / reloads. The second player's gun fires by itself. A gamepad can take the second seat instead.
 
 ## Files
 
@@ -76,6 +81,10 @@ All models, sounds and effects are made in code. There are no image, audio or mo
 `android/` wraps the game in a small full-screen app that works offline, with online play when you have a connection. `android/build.sh` lists the tools it needs and builds a signed APK with your own key.
 
 The app bundles Three.js and PeerJS (both MIT) and the fonts Dela Gothic One and Zen Kaku Gothic New (SIL Open Font License). Their licenses are in `android/licenses/`.
+
+## One file for a computer
+
+`pc/build.py` packs the game, Three.js, PeerJS and the fonts into a single HTML file. It opens with a double click and works offline. Online games from that file can connect with the Android app.
 
 ## Tests
 
